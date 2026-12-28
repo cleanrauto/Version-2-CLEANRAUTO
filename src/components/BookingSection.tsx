@@ -324,7 +324,7 @@ ${secondSummary}📍 *LIEU ET CRÉNEAU D'INTERVENTION*
             Réservation & Estimation
           </span>
           <h1 className="font-serif-luxury text-3xl sm:text-5xl font-light text-white tracking-tight mb-6">
-            Réserver votre <span className="green-gradient-text">Soin Automobile</span>
+            Réserver votre <span className="green-gradient-text">Nettoyage</span>
           </h1>
           <div className="w-16 h-[1px] bg-[#25D366]/50 mx-auto mb-6" />
           <p className="text-sm sm:text-base text-gray-300 leading-relaxed">

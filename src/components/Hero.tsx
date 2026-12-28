@@ -47,13 +47,13 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking }) => {
         </p>
 
         {/* Boutons d'Action */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full sm:w-auto mb-16">
+        <div className="flex flex-col lg:flex-row items-center justify-center gap-4 w-full sm:w-auto mb-16">
           <button
             onClick={onOpenBooking}
             className="w-full sm:w-auto green-gradient-bg text-black font-semibold text-xs sm:text-sm uppercase tracking-[0.18em] px-8 py-4 rounded shadow-2xl hover:brightness-110 transition-all duration-300 flex items-center justify-center space-x-2 group cursor-pointer"
           >
             <Sparkles className="w-4 h-4 text-black group-hover:rotate-12 transition-transform" />
-            <span>Réserver un soin</span>
+            <span>Réserver</span>
           </button>
 
           <a
@@ -61,6 +61,12 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking }) => {
             className="w-full sm:w-auto text-xs sm:text-sm uppercase tracking-[0.18em] font-medium text-white px-8 py-4 rounded bg-white/5 hover:bg-white/10 border border-white/15 hover:border-[#25D366]/50 transition-all duration-300 text-center backdrop-blur-sm"
           >
             Découvrir nos Formules
+          </a>
+          <a
+            href="/professionnels/"
+            className="w-full sm:w-auto text-xs sm:text-sm uppercase tracking-[0.18em] font-medium text-white px-8 py-4 rounded bg-white/5 hover:bg-white/10 border border-white/15 hover:border-[#25D366]/50 transition-all duration-300 text-center backdrop-blur-sm"
+          >
+            Devis flotte pro
           </a>
         </div>
 

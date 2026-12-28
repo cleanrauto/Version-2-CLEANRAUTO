@@ -162,7 +162,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBooking, currentPath = "/"
               }}
               className="green-gradient-bg text-black text-xs font-bold uppercase tracking-wider py-3.5 rounded text-center shadow-lg"
             >
-              Réserver mon Soin Automobile
+              Réserver
             </button>
           </div>
         </div>
