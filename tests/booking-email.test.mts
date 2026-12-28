@@ -113,3 +113,24 @@ test('Deux voitures indépendantes, un trajet et deux récapitulatifs', () => {
   assert.throws(()=>prepareBooking({...input,secondVehicle:{...secondVehicle,formulaId:'unknown'}}));
   assert.throws(()=>prepareBooking({...input,secondVehicle:{...secondVehicle,selectedAddonIds:['sand','sand']}}));
 });
+
+test('Devis professionnel avec deux groupes et une fréquence', async()=>{
+ const payload={kind:'fleet',fullName:'Test',email:'client@example.com',phone:'0612345678',company:'Test <Flotte>',city:'Orange',freq:'Mensuel',note:'Rotation',rows:[{n:'5',cat:'Citadine',model:'Clio',service:'Intérieur'},{n:'2',cat:'Fourgon',model:'Master',service:'Extérieur'}]}
+ const booking=prepareBooking(payload)
+ for(const mail of Object.values(renderEmails(booking,'FLOTTE'))){
+  assert.match(mail.htmlContent,/Test &lt;Flotte&gt;/)
+  assert.match(mail.textContent,/Nombre de véhicules : 7/)
+  assert.match(mail.textContent,/Master/)
+ }
+ assert.throws(()=>prepareBooking({...payload,rows:[]}))
+ assert.throws(()=>prepareBooking({...payload,rows:[{...payload.rows[0],n:'-2'}]}))
+ const orig=globalThis.fetch, saved={...process.env}
+ const sends:any[]=[]
+ try{
+  process.env.BREVO_API_KEY='test';process.env.BOOKING_SENDER_EMAIL='test@example.com'
+  globalThis.fetch=async (url,opt)=>{assert.match(String(url),/smtp\/email$/);sends.push(JSON.parse(String(opt?.body)));return new Response('{}',{status:201})}
+  const res=await handler(req(payload as any))
+  assert.equal(res.status,200);assert.equal(sends.length,2)
+  assert.equal(sends[0].replyTo.email,payload.email);assert.equal(sends[1].to[0].email,payload.email)
+ }finally{globalThis.fetch=orig;process.env=saved}
+})

@@ -3,6 +3,7 @@ import { Phone, Mail, MapPin, MessageSquare } from 'lucide-react';
 import { SocialLinks } from './SocialLinks';
 import { AudienceConsent } from './AudienceConsent';
 
+import {cities,services,href} from '../ServicePages'
 interface Props { onOpenLegal: () => void; onOpenBooking: () => void; }
 
 export function Footer({ onOpenLegal }: Props) {
@@ -30,6 +31,9 @@ export function Footer({ onOpenLegal }: Props) {
           </div>
           <a href="/reservation/" className="mt-6 flex items-center justify-center w-full green-gradient-bg text-black font-bold text-xs uppercase tracking-wider px-4 py-4 rounded-lg hover:brightness-110 transition-all text-center">Réserver un rendez-vous</a>
         </div>
+      </div>
+      <div className="grid md:grid-cols-2 gap-6 border-t border-white/10 py-7">
+        {[[services,'Nos prestations'],[cities,'Nos zones d’intervention']].map(([items,title])=><details key={String(title)}><summary className="text-white cursor-pointer">{String(title)}</summary><div className="grid sm:grid-cols-2 gap-3 mt-4 text-sm">{(items as string[][]).map(([id,label])=><a className="hover:text-[#25D366]" key={id} href={href(id)}>{label}</a>)}</div></details>)}
       </div>
       <div className="border-t border-white/10 py-10">
         <h2 className="text-center text-xs sm:text-sm uppercase tracking-[0.2em] font-bold mb-7">Rejoignez Clean’R Auto sur les réseaux</h2>

@@ -1,7 +1,24 @@
-import { readFile, writeFile, rm } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { render } from '../.prerender/prerender.js';
 
-for (const [file, page] of [["dist/index.html", "/"], ["dist/nettoyage-interieur-voiture-orange/index.html", "interior"], ["dist/formules/index.html", "/formules/"], ["dist/options/index.html", "/options/"], ["dist/realisations-avis/index.html", "/realisations-avis/"], ["dist/faq/index.html", "/faq/"], ["dist/contact/index.html", "/contact/"], ["dist/reservation/index.html", "/reservation/"]]) {
+import { routes } from '../src/routes.js';
+const template = await readFile('dist/contact/index.html','utf8');
+const extra = Object.values(routes).map(slug=>['dist/'+slug+'/index.html','/'+slug+'/']);
+for(const [file,page] of extra){
+  const html=render(page);
+  const title=html.match(/<h1[^>]*>(.*?)<\/h1>/s)?.[1].replace(/<[^>]+>/g,'').trim();
+  const desc=html.match(/<div class="intro">.*?<p>(.*?)<\/p>/s)?.[1];
+  if(!title||!desc)throw Error('Missing metadata '+page);
+  const text=title+(page==='/professionnels/'?' à Orange':'')+' | Clean’R Auto';
+  const content=template.replace('https://cleanrauto.fr/contact/', 'https://cleanrauto.fr'+page)
+    .replace(/<title>.*?<\/title>/,'<title>'+text+'</title>')
+    .replace(/(<meta (?:name|property)="(?:og:title|twitter:title)" content=")[^"]*"/g,'$1'+text+'"')
+    .replace(/(<meta (?:name|property)="(?:description|og:description|twitter:description)" content=")[^"]*"/g,'$1'+desc+'"')
+    .replace(/(<meta property="og:url" content=")[^"]*"/g,'$1https://cleanrauto.fr'+page+'"');
+  await mkdir('dist'+page,{recursive:true});
+  await writeFile(file,content);
+}
+for (const [file, page] of [...extra, ["dist/index.html", "/"], ["dist/nettoyage-interieur-voiture-orange/index.html", "interior"], ["dist/formules/index.html", "/formules/"], ["dist/options/index.html", "/options/"], ["dist/realisations-avis/index.html", "/realisations-avis/"], ["dist/faq/index.html", "/faq/"], ["dist/contact/index.html", "/contact/"], ["dist/reservation/index.html", "/reservation/"]]) {
   const html = await readFile(file, 'utf8');
   const marker = '<div id="root"></div>';
   if (!html.includes(marker)) throw new Error(`Missing React root in ${file}`);

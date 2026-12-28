@@ -27,6 +27,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBooking, currentPath = "/"
     { name: 'Réservation', href: '/reservation/' },
     { name: 'Formules', href: '/formules/' },
     { name: 'Options', href: '/options/' },
+    { name: 'Professionnels', href: '/professionnels/' },
     { name: 'Réalisations & Avis', href: '/realisations-avis/' },
     { name: 'FAQ', href: '/faq/' },
     { name: 'Contact', href: '/contact/' },
@@ -50,13 +51,13 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBooking, currentPath = "/"
           </a>
 
           {/* Desktop Navigation Équilibrée */}
-          <nav className="hidden 2xl:flex items-center space-x-4 xl:space-x-5">
+          <nav className="hidden 2xl:flex items-center space-x-3 whitespace-nowrap">
             {navLinks.map((link) => (
               <a
                 key={link.name}
                 href={link.href}
                 aria-current={link.href === currentPath ? "page" : undefined}
-                className="text-xs font-medium uppercase tracking-[0.15em] text-[#cbd5e1] hover:text-[#25D366] transition-colors py-1 relative after:content-[''] after:absolute after:bottom-0 after:left-0 after:w-0 after:h-[1px] after:bg-[#25D366] hover:after:w-full after:transition-all after:duration-300"
+                className="text-xs font-medium uppercase tracking-[0.08em] text-[#cbd5e1] hover:text-[#25D366] transition-colors py-1 relative after:content-[''] after:absolute after:bottom-0 after:left-0 after:w-0 after:h-[1px] after:bg-[#25D366] hover:after:w-full after:transition-all after:duration-300"
               >
                 {link.name}
               </a>
@@ -85,7 +86,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBooking, currentPath = "/"
                 title="Contacter sur WhatsApp"
               >
                 <MessageSquare className="w-3.5 h-3.5 text-[#25D366]" />
-                <span>WhatsApp</span>
+                <span className="2xl:sr-only">WhatsApp</span>
               </a>
             </div>
 
@@ -120,7 +121,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBooking, currentPath = "/"
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="2xl:hidden bg-[#0e1015] border-b border-[#25D366]/20 px-4 pt-4 pb-6 space-y-3 animate-fadeIn">
+        <div className="2xl:hidden max-h-[75dvh] overflow-y-auto bg-[#0e1015] border-b border-[#25D366]/20 px-4 pt-4 pb-6 space-y-3 animate-fadeIn">
           <nav className="flex flex-col space-y-3 border-b border-white/10 pb-4">
             {navLinks.map((link) => (
               <a

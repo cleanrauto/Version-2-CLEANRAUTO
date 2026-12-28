@@ -1,3 +1,4 @@
+import {categories,treatments,frequencies} from '../../src/fleet.js';
 import { randomUUID } from 'node:crypto';
 import { FORMULAS, VEHICLE_OPTIONS } from '../../src/data/packages';
 import { ADDONS } from '../../src/data/addons';
@@ -22,7 +23,30 @@ function vehicleQuote(input: any) {
   return { formula, vehicle, addons, price, subtotal };
 }
 
+function prepareFleet(input:any) {
+  const clean=(v:unknown,max:number,optional=false)=>{
+    if(typeof v!=='string'||v.length>max||(!optional&&!v.trim()))throw new Error('invalid')
+    return v.trim().replace(/[\r\n]+/g,' ')
+  }
+  const name=clean(input.fullName,120),company=clean(input.company,120),city=clean(input.city,120)
+  const phone=clean(input.phone,30),email=clean(input.email,254),note=clean(input.note,1000,true)
+  if(!emailPattern.test(email)||!/^\+?[\d\s().-]{8,30}$/.test(phone)||!frequencies.includes(input.freq)) throw new Error('invalid')
+  if(!Array.isArray(input.rows)||!input.rows.length||input.rows.length>20) throw new Error('invalid')
+  let count=0
+  const rows:string[][]=[['Société',company],['Contact',name],['Téléphone',phone],['Email',email],['Commune',city],['Fréquence',input.freq]]
+  input.rows.forEach((g:any,i:number)=>{
+    if(!/^\d{1,4}$/.test(String(g.n))||Number(g.n)<1||!categories.includes(g.cat)||!treatments.includes(g.service))throw new Error('invalid')
+    const model=clean(g.model,90,true)
+    count+=Number(g.n)
+    rows.push(['Groupe '+(i+1),[Number(g.n)+' × '+g.cat,model,g.service].filter(Boolean).join(' · ')])
+  })
+  rows.push(['Nombre de véhicules',String(count)])
+  if(note)rows.push(['Précisions',note])
+  return {fleet:true,name,company,firstName:'',lastName:name,city,email,phone,formula:'Entretien de flotte',vehicle:'Flotte de '+count+' véhicule(s)',total:'Sur devis',rows}
+}
+
 export function prepareBooking(input: any) {
+  if(input?.kind==='fleet')return prepareFleet(input);
   const text = (key: string, max: number, required = true) => {
     const value = input?.[key];
     if (typeof value !== 'string' || value.length > max || (required && !value.trim())) throw new Error('invalid');
@@ -79,6 +103,12 @@ export function renderEmails(booking: ReturnType<typeof prepareBooking>, referen
   const customerIntro = `<p style="line-height:1.8">Bonjour ${escape(booking.name)},</p><p style="line-height:1.8">Merci d’avoir choisi Clean’R Auto pour prendre soin de votre véhicule. Nous avons bien reçu votre demande pour <strong>${escape(booking.formula)}</strong>.</p><p style="padding:16px;border-left:3px solid #25d366;background:#102219;line-height:1.7"><strong>Votre rendez-vous reste à confirmer.</strong><br>Nous vous recontacterons pour convenir des modalités et valider le créneau souhaité.</p>`;
   const ownerIntro = `<p style="line-height:1.8">Une nouvelle demande a été reçue sur le site : <strong>${escape(booking.name)}</strong> souhaite réserver <strong>${escape(booking.formula)}</strong>.</p><p style="line-height:1.8">Estimation : <strong style="color:#25d366">${escape(booking.total)}</strong>. Contactez le client pour confirmer le rendez-vous.</p>`;
   const plain = booking.rows.map(([label, value]) => `${label} : ${value}`).join('\n');
+  if('fleet' in booking && booking.fleet){
+    return {
+      owner:{subject:`Devis flotte — ${booking.company} — ${reference}`,htmlContent:layout('Demande de devis flotte','<p>Demande professionnelle à chiffrer.</p>','Répondre au client',`mailto:${encodeURIComponent(booking.email)}`),textContent:`Devis flotte ${reference}\n\n${plain}`,replyTo:{email:booking.email,name:booking.name}},
+      customer:{subject:`Votre demande de devis flotte — ${reference}`,htmlContent:layout('Votre demande de devis flotte',`<p>Bonjour ${escape(booking.name)}, nous avons bien reçu votre demande. Nous vous recontacterons pour préciser les modalités et préparer votre devis. Aucun rendez-vous n’est encore fixé.</p>`,'Nous contacter sur WhatsApp','https://wa.me/33617200516'),textContent:`Demande de devis flotte reçue — ${reference}\nNous vous recontacterons pour préparer votre devis.\n\n${plain}`,replyTo:{email:business.email,name:business.name}}
+    }
+  }
   return {
     owner: { subject: `Nouvelle demande Clean’R Auto — ${booking.name.replace(/[\r\n]/g, ' ')} — ${reference}`, htmlContent: layout('Nouvelle demande de réservation', ownerIntro, 'Répondre au client', `mailto:${encodeURIComponent(booking.email)}`), textContent: `Nouvelle demande ${reference}\n\n${plain}\n\nRendez-vous à confirmer.`, replyTo: { email: booking.email, name: booking.name } },
     customer: { subject: 'Votre demande a bien été reçue — Clean’R Auto', htmlContent: layout('Merci pour votre confiance', customerIntro, 'Nous contacter sur WhatsApp', 'https://wa.me/33617200516'), textContent: `Bonjour ${booking.name},\nMerci d’avoir choisi Clean’R Auto. Votre demande ${reference} a bien été reçue. Votre rendez-vous reste à confirmer : nous vous recontacterons pour valider ses modalités.\n\n${plain}\n\nEstimation indicative, à confirmer avant intervention.\n${business.phone}\n${business.email}`, replyTo: { email: business.email, name: business.name } },
@@ -107,7 +137,7 @@ export default async function handler(request: Request) {
   const send = async (recipient: string, template: typeof templates.owner) => {
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST', headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sender: { name: business.name, email: senderEmail }, to: [{ email: recipient }], ...template, tags: ['cleanrauto-booking'] }),
+      body: JSON.stringify({ sender: { name: business.name, email: senderEmail }, to: [{ email: recipient }], ...template, tags: ['fleet' in booking ? 'cleanrauto-flotte' : 'cleanrauto-booking'] }),
       signal: AbortSignal.timeout(12000),
     });
     if (!response.ok) throw new Error('mail_failed');
@@ -115,6 +145,7 @@ export default async function handler(request: Request) {
   // This dedicated list is the client directory, not a marketing subscription.
   // updateEnabled upserts by email and preserves existing opt-outs.
   try {
+    if (!('fleet' in booking)) {
     const contact = await fetch('https://api.brevo.com/v3/contacts', {
       method: 'POST', headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: booking.email.toLowerCase(), updateEnabled: true, listIds: [5],
@@ -123,6 +154,7 @@ export default async function handler(request: Request) {
       signal: AbortSignal.timeout(12000),
     });
     if (!contact.ok) throw new Error('contact_failed');
+    }
   } catch { return json(502, { error: 'L’enregistrement de votre demande n’a pas pu être confirmé. Réessayez ou contactez-nous par WhatsApp ou téléphone.' }); }
   try { await send(ownerEmail, templates.owner); }
   catch { return json(502, { error: 'La réception de votre demande n’a pas pu être confirmée. Contactez-nous par WhatsApp ou téléphone.' }); }
