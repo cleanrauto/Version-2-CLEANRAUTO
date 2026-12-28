@@ -97,3 +97,19 @@ test('displayed and submitted time slots match, including older open forms', () 
   assert.equal(legacy.rows.find(row => row[0] === 'Créneau souhaité')?.[1], '08h30 - 11h30');
   assert.throws(() => prepareBooking({ ...sample, timeSlot: '02h00 - 03h00' }));
 });
+
+test('Deux voitures indépendantes, un trajet et deux récapitulatifs', () => {
+  const secondVehicle = {vehicleType:'suv',formulaId:'int-confort',selectedAddonIds:['dog-hair'],model:'T-Roc <demo>'};
+  const input={...sample,selectedAddonIds:[],secondVehicle};
+  const booking=prepareBooking(input);
+  assert.equal(booking.total,'194,50 €');
+  assert.equal(booking.rows.filter(([k])=>k==='Déplacement estimé').length,1);
+  for(const mail of Object.values(renderEmails(booking,'DUO'))){
+    assert.ok(mail.htmlContent.includes('T-Roc &lt;demo&gt;'));
+    assert.ok(mail.textContent.includes('194,50 €'));
+  }
+  assert.equal(prepareBooking({...input,distanceKm:8}).total,'188,00 €');
+  assert.equal(prepareBooking({...input,secondVehicle:{...secondVehicle,vehicleType:'remise_a_neuf'}}).total,'Sur devis');
+  assert.throws(()=>prepareBooking({...input,secondVehicle:{...secondVehicle,formulaId:'unknown'}}));
+  assert.throws(()=>prepareBooking({...input,secondVehicle:{...secondVehicle,selectedAddonIds:['sand','sand']}}));
+});

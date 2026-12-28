@@ -109,14 +109,21 @@ export const BookingSection: React.FC<BookingSectionProps> = ({
   // Current calculated prices
   const currentFormula = FORMULAS.find((f) => f.id === bookingState.formulaId) || FORMULAS[1];
   const formulaPrice = currentFormula.prices[bookingState.vehicleType];
-  const isDevis = formulaPrice === 'sur Devis';
+  const [duo,setDuo]=useState(false);
+ const [second,setSecond]=useState({vehicleType:'citadine' as VehicleType,formulaId:'int-prestige',selectedAddonIds:[] as string[],model:''});
+ const plan2=FORMULAS.find(f=>f.id===second.formulaId)!;
+ const base2=plan2.prices[second.vehicleType];
+ const extras2=ADDONS.filter(a=>second.selectedAddonIds.includes(a.id));
+ const total2=typeof base2==='number'?base2+extras2.reduce((sum,a)=>sum+a.price,0):null;
+ const price2=total2===null?'Sur devis':total2+'€';
+ const isDevis=typeof formulaPrice!=='number'||(duo&&total2===null);
 
   const selectedAddons = ADDONS.filter((a) => bookingState.selectedAddonIds.includes(a.id));
   const addonsTotalPrice = selectedAddons.reduce((sum, a) => sum + a.price, 0);
 
   const displacementFee = addressTravel?.fee || 0;
   const numericFormulaPrice = typeof formulaPrice === 'number' ? formulaPrice : 0;
-  const grandTotalNumeric = Number((numericFormulaPrice + addonsTotalPrice + displacementFee).toFixed(2));
+  const grandTotalNumeric = Number((numericFormulaPrice + addonsTotalPrice + (duo ? (total2 ?? 0) : 0) + displacementFee).toFixed(2));
   const grandTotalDisplay = isDevis
     ? 'Sur Devis'
     : !addressTravel ? 'Adresse à préciser' : `${grandTotalNumeric.toString().replace('.', ',')}€`;
@@ -139,9 +146,17 @@ export const BookingSection: React.FC<BookingSectionProps> = ({
   };
 
   // Helper to generate the beautifully structured email and message body
+  const secondSummary = duo ? [
+    '🚗 VÉHICULE 2 — même adresse',
+    VEHICLE_OPTIONS.find(v => v.id === second.vehicleType)?.label,
+    second.model.trim() || 'Modèle non précisé',
+    plan2.name,
+    'Options : ' + (extras2.map(a => a.name).join(', ') || 'Aucune'),
+    'Sous-total véhicule 2 : ' + price2,
+  ].join('\n') + '\n\n' : '';
   const generateStructuredBookingDetails = (isMarkdown: boolean = false) => {
     const vehicleLabel = VEHICLE_OPTIONS.find((v) => v.id === bookingState.vehicleType)?.label || bookingState.vehicleType.toUpperCase();
-    const priceLabel = isDevis ? 'Sur Devis' : `${formulaPrice}€`;
+    const priceLabel = typeof formulaPrice !== 'number' ? 'Sur Devis' : `${formulaPrice}€`;
     const feeText =
       displacementFee === 0
         ? '0,00€ (Orange et < 10 km)'
@@ -176,7 +191,7 @@ export const BookingSection: React.FC<BookingSectionProps> = ({
 ➕ ${b('OPTIONS COMPLÉMENTAIRES SÉLECTIONNÉES')}
 ${optionsList}
 
-📍 ${b("LIEU ET CRÉNEAU D'INTERVENTION")}
+${secondSummary}📍 ${b("LIEU ET CRÉNEAU D'INTERVENTION")}
 • ${b('Commune')} : ${bookingState.cityName}
 • ${b('Type de lieu')} : ${bookingState.isWorkplace ? 'Lieu de travail' : 'Domicile'}
 • ${b('Adresse')} : ${addressText}
@@ -186,7 +201,7 @@ ${optionsList}
 
 💰 ${b('DÉTAIL DU TARIF & ESTIMATION TOTAL')}
 • ${b('Prix de la formule')} : ${priceLabel}
-• ${b('Total des options')} : ${optionsTotalText}
+• ${b(duo ? 'Options du premier véhicule' : 'Total des options')} : ${optionsTotalText}${duo ? '\n• Véhicule 2 avec options : ' + price2 : ''}
 • ${b('Frais de déplacement')} : ${feeText}
 ----------------------------------------
 • ${b('TOTAL ESTIMÉ TTC')} : ${b(grandTotalDisplay)}
@@ -196,7 +211,7 @@ ${optionsList}
   // Generate Prefilled WhatsApp URL
   const generateWhatsAppMessage = () => {
     const vehicleLabel = VEHICLE_OPTIONS.find((v) => v.id === bookingState.vehicleType)?.label || bookingState.vehicleType.toUpperCase();
-    const priceLabel = isDevis ? 'Sur Devis' : `${formulaPrice}€`;
+    const priceLabel = typeof formulaPrice !== 'number' ? 'Sur Devis' : `${formulaPrice}€`;
     const feeText =
       displacementFee === 0
         ? '0,00€ (Orange et < 10 km)'
@@ -229,7 +244,7 @@ ${optionsList}
 ➕ *OPTIONS COMPLÉMENTAIRES SÉLECTIONNÉES*
 ${optionsList}
 
-📍 *LIEU ET CRÉNEAU D'INTERVENTION*
+${secondSummary}📍 *LIEU ET CRÉNEAU D'INTERVENTION*
 • *Commune* : ${bookingState.cityName}
 • *Type de lieu* : ${bookingState.isWorkplace ? 'Lieu de travail' : 'Domicile'}
 • *Adresse* : ${addressText}
@@ -239,7 +254,7 @@ ${optionsList}
 
 💰 *DÉTAIL DU TARIF & ESTIMATION TOTAL*
 • *Prix de la formule* : ${priceLabel}
-• *Total des options* : ${optionsTotalText}
+• *${duo ? 'Options du premier véhicule' : 'Total des options'}* : ${optionsTotalText}${duo ? '\n• Véhicule 2 avec options : ' + price2 : ''}
 • *Frais de déplacement* : ${feeText}
 ----------------------------------------
 • *TOTAL ESTIMÉ TTC* : *${grandTotalDisplay}*
@@ -279,7 +294,7 @@ ${optionsList}
       const response = await fetch('/.netlify/functions/booking-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ ...bookingState, distanceKm: addressTravel.distanceKm, website }),
+        body: JSON.stringify({ ...bookingState, ...(duo ? { secondVehicle: second } : {}), distanceKm: addressTravel.distanceKm, website }),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || result?.ok !== true) {
@@ -474,7 +489,118 @@ ${optionsList}
                   </div>
                 </div>
 
-                {/* 4. Address and road travel fees */}
+                <div className="rounded-xl border border-white/10 bg-white/5">
+<label className="flex items-center gap-3 p-4 cursor-pointer">
+<input type="checkbox" className="w-5 h-5 shrink-0 accent-[#25D366]" checked={duo} aria-controls="second-car" onChange={e=>setDuo(e.target.checked)}/>
+<span><strong className="block text-white text-sm">Ajouter un deuxième véhicule à la même adresse</strong>
+<span className="block text-xs text-[#25D366] mt-1">Un seul déplacement pour les deux véhicules.</span></span></label>
+{duo && <fieldset id="second-car" className="min-w-0 p-4 border-t border-white/10 space-y-5">
+<legend className="text-sm text-white font-semibold px-2">Véhicule 2</legend>
+{/* 1. Vehicle Selection */}
+                <div>
+                  <label className="text-xs uppercase tracking-wider font-semibold text-[#25D366] block mb-2 flex items-center space-x-1.5">
+                    <Car className="w-4 h-4" />
+                    <span>Catégorie du véhicule</span>
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {VEHICLE_OPTIONS.map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => setSecond({...second,vehicleType:v.id})}
+                        aria-pressed={second.vehicleType === v.id}
+                        className={`p-2.5 rounded-lg border text-left transition-all text-xs sm:text-sm cursor-pointer ${
+                          second.vehicleType === v.id
+                            ? 'bg-[#25D366]/20 border-[#25D366] text-white font-semibold shadow-md'
+                            : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 2. Formula Selection */}
+                <div>
+                  <label htmlFor="second-formula" className="text-xs uppercase tracking-wider font-semibold text-[#25D366] block mb-2 flex items-center space-x-1.5">
+                    <Sparkles className="w-4 h-4" />
+                    <span>Formule du deuxième véhicule</span>
+                  </label>
+                  <select
+                    id="second-formula"
+                    aria-label="Formule du deuxième véhicule"
+                    value={second.formulaId}
+                    onChange={(e) => setSecond({...second,formulaId:e.target.value})}
+                    className="w-full bg-black/60 border border-white/15 focus:border-[#25D366] text-white text-xs rounded-xl p-3.5 focus:outline-none"
+                  >
+                    <optgroup label="Formules Intérieur">
+                      {FORMULAS.filter((f) => f.category === 'interieur').map((f) => {
+                        const priceVal = f.prices[second.vehicleType];
+                        return (
+                          <option key={f.id} value={f.id}>
+                            {f.name} — {typeof priceVal === 'number' ? `${priceVal}€` : priceVal}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                    <optgroup label="Formules Extérieur">
+                      {FORMULAS.filter((f) => f.category === 'exterieur').map((f) => {
+                        const priceVal = f.prices[second.vehicleType];
+                        return (
+                          <option key={f.id} value={f.id}>
+                            {f.name} — {typeof priceVal === 'number' ? `${priceVal}€` : priceVal}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                    <optgroup label="Pack Intégral">
+                      {FORMULAS.filter((f) => f.category === 'pack_integral').map((f) => {
+                        const priceVal = f.prices[second.vehicleType];
+                        return (
+                          <option key={f.id} value={f.id}>
+                            {f.name} — {typeof priceVal === 'number' ? `${priceVal}€` : priceVal}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  </select>
+                </div>
+
+                {/* 3. Addon Checkboxes */}
+                <div>
+                  <label className="text-xs uppercase tracking-wider font-semibold text-[#25D366] block mb-2">
+                    Options complémentaires souhaitées (Facultatif)
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {ADDONS.map((addon) => {
+                      const checked = second.selectedAddonIds.includes(addon.id);
+                      return (
+                        <button
+                          key={addon.id}
+                          type="button"
+                          onClick={() => setSecond({...second,selectedAddonIds:toggleAddonId(second.selectedAddonIds,addon.id)})}
+                          aria-pressed={checked}
+                          className={`p-2.5 rounded-lg border text-left text-xs transition-all flex items-center justify-between cursor-pointer ${
+                            checked
+                              ? 'bg-[#25D366]/20 border-[#25D366] text-white font-medium'
+                              : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
+                          }`}
+                        >
+                          <span className="line-clamp-1">{addon.name}</span>
+                          <span className="font-bold text-[#25D366] shrink-0 pl-1">+{addon.price}€</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                
+<label className="block text-gray-300 text-xs">Modèle du deuxième véhicule
+<input maxLength={200} value={second.model} onChange={e=>setSecond({...second,model:e.target.value})} placeholder="Ex. Renault Clio" className="mt-2 w-full bg-black/60 border border-white/15 focus:border-[#25D366] text-white text-xs rounded-xl p-3 focus:outline-none"/></label>
+<div aria-live="polite" className="flex justify-between font-semibold text-sm text-white"><span>Véhicule 2 avec options</span><span className="text-[#25D366]">{price2}</span></div>
+</fieldset>}</div>
+{/* 4. Address and road travel fees */}
                 <AddressPicker onChange={handleAddressChange} />
                 <div>
                     {/* Location Type (Domicile vs Lieu de travail) */}
@@ -668,7 +794,7 @@ ${optionsList}
 
               <div className="space-y-4 text-xs border-y border-white/10 py-6 mb-6">
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-300">Formule : <strong className="text-white">{currentFormula.name}</strong></span>
+                  <span className="text-gray-300">{duo?"Véhicule 1 · ":""}Formule : <strong className="text-white">{currentFormula.name}</strong></span>
                   <span className="font-semibold text-white">
                     {typeof formulaPrice === 'number' ? `${formulaPrice}€` : formulaPrice}
                   </span>
@@ -691,7 +817,8 @@ ${optionsList}
                   </div>
                 )}
 
-                <div className="flex justify-between items-center pt-2 border-t border-white/5">
+                {duo&&<div className="border-t border-white/10 pt-4 space-y-2"><div className="flex justify-between gap-2"><strong>Véhicule 2 · {plan2.name}</strong><b>{price2}</b></div><div className="text-gray-400">{VEHICLE_OPTIONS.find(v=>v.id===second.vehicleType)?.label} {second.model}</div>{extras2.map(a=><div key={a.id} className="text-gray-300">• {a.name}</div>)}<p className="text-[#25D366]">Un seul déplacement pour les deux véhicules.</p></div>}
+<div className="flex justify-between items-center pt-2 border-t border-white/5">
                   <span className="text-gray-300">Déplacement {bookingState.cityName && '(' + bookingState.cityName + ')'} :</span>
                   <span className={displacementFee === 0 ? 'text-[#25D366] font-semibold' : 'text-[#c5a059] font-bold'}>
                     {!addressTravel ? 'À calculer' : displacementFee === 0
@@ -733,3 +860,4 @@ ${optionsList}
     </section>
   );
 };
+

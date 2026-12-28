@@ -9,6 +9,19 @@ const escape = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char 
 const money = (value: number) => `${value.toFixed(2).replace('.', ',')} €`;
 const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
+function vehicleQuote(input: any) {
+  if (!input || typeof input !== 'object') throw new Error('invalid');
+  const formula = FORMULAS.find(item => item.id === input.formulaId);
+  const vehicle = VEHICLE_OPTIONS.find(item => item.id === input.vehicleType);
+  if (!formula || !vehicle) throw new Error('invalid');
+  if (!Array.isArray(input.selectedAddonIds) || input.selectedAddonIds.length > ADDONS.length || input.selectedAddonIds.some((id: unknown) => !ADDONS.some(item => item.id === id))) throw new Error('invalid');
+  if (normalizeAddonIds(input.selectedAddonIds).length !== input.selectedAddonIds.length) throw new Error('invalid');
+  const addons = ADDONS.filter(item => input.selectedAddonIds.includes(item.id));
+  const price = formula.prices[vehicle.id as VehicleType];
+  const subtotal = typeof price === 'number' ? price + addons.reduce((sum, item) => sum + item.price, 0) : null;
+  return { formula, vehicle, addons, price, subtotal };
+}
+
 export function prepareBooking(input: any) {
   const text = (key: string, max: number, required = true) => {
     const value = input?.[key];
@@ -23,16 +36,12 @@ export function prepareBooking(input: any) {
   const email = text('email', 254);
   const phone = text('phone', 30);
   if (!emailPattern.test(email) || !/^\+?[\d\s().-]{8,30}$/.test(phone)) throw new Error('invalid');
-  const formula = FORMULAS.find(item => item.id === input.formulaId);
-  const vehicle = VEHICLE_OPTIONS.find(item => item.id === input.vehicleType);
-  if (!formula || !vehicle) throw new Error('invalid');
-  if (!Array.isArray(input.selectedAddonIds) || input.selectedAddonIds.length > ADDONS.length || input.selectedAddonIds.some((id: unknown) => !ADDONS.some(item => item.id === id))) throw new Error('invalid');
   if (typeof input.distanceKm !== 'number' || !Number.isFinite(input.distanceKm) || input.distanceKm < 0 || input.distanceKm > 1000 || typeof input.isWorkplace !== 'boolean') throw new Error('invalid');
-  if (normalizeAddonIds(input.selectedAddonIds).length !== input.selectedAddonIds.length) throw new Error('invalid');
-  const addons = ADDONS.filter(item => input.selectedAddonIds.includes(item.id));
-  const price = formula.prices[vehicle.id as VehicleType];
+  const { formula, vehicle, addons, price, subtotal } = vehicleQuote(input);
+  const second = input.secondVehicle === undefined ? null : vehicleQuote(input.secondVehicle);
+  if (second && (typeof input.secondVehicle.model !== 'string' || input.secondVehicle.model.length > 200)) throw new Error('invalid');
   const fee = Math.round(Math.max(0, input.distanceKm - 10) * 0.65 * 100) / 100;
-  const total = typeof price === 'number' ? money(price + addons.reduce((sum, item) => sum + item.price, 0) + fee) : 'Sur devis';
+  const total = subtotal === null || second?.subtotal === null ? 'Sur devis' : money(subtotal + (second?.subtotal ?? 0) + fee);
   const date = text('date', 10, false);
   if (date && !isValidBookingDate(date)) throw new Error('invalid');
   const dateLabel = date ? date.split('-').reverse().join('/') : 'À convenir';
@@ -52,6 +61,13 @@ export function prepareBooking(input: any) {
     ['Date souhaitée', dateLabel], ['Créneau souhaité', timeSlot],
     ['Formule', typeof price === 'number' ? money(price) : 'Sur devis'],
     ['Options', money(addons.reduce((sum, item) => sum + item.price, 0))],
+    ...(second ? [
+      ['Véhicule 2', second.vehicle.label],
+      ['Modèle du véhicule 2', input.secondVehicle.model.trim() || 'Non précisé'],
+      ['Formule du véhicule 2', second.formula.name],
+      ['Options du véhicule 2', second.addons.map(a => a.name + ' · ' + money(a.price)).join('\n') || 'Aucune'],
+      ['Véhicule 2 avec options', second.subtotal === null ? 'Sur devis' : money(second.subtotal)],
+    ] : []),
     ['Déplacement estimé', `${money(fee)} · ${input.distanceKm.toFixed(2).replace('.', ',')} km aller`],
     ['Total estimé TTC', total], ...(comments ? [['Informations complémentaires', comments]] : []),
   ] as string[][] };
@@ -116,3 +132,4 @@ export default async function handler(request: Request) {
 }
 
 export const config = { rateLimit: { windowLimit: 3, windowSize: 180, aggregateBy: ['ip', 'domain'] } };
+
