@@ -192,3 +192,66 @@ test('isolated preview refuses unauthenticated calls or any real recipient', asy
     assert.ok(sent.every(m=>m.to==='contact@cleanrauto.fr'&&m.subject.startsWith('[TEST - AUCUN RENDEZ-VOUS]')));
   } finally {process.env=old}
 });
+
+test('16 approved utility rates are identical on the website and server', async () => {
+  const { FORMULAS, VEHICLE_OPTIONS, getFormulaDuration } = await import('../src/data/packages.ts');
+  const expected: Record<string,[number,number]> = {
+    'int-essentiel':[79,89], 'int-confort':[89,109], 'int-prestige':[119,139],
+    'ext-essentiel':[65,82], 'ext-premium':[93,112],
+    'pack-essentiel':[129,149], 'pack-confort':[149,169], 'pack-prestige':[169,199],
+  };
+  const names=['utilitaire_cat1','utilitaire_cat2'] as const;
+  for (const [id,prices] of Object.entries(expected)) for (const [i,vehicleType] of names.entries()) {
+    const formula = FORMULAS.find(f=>f.id===id)!;
+    assert.equal(formula.prices[vehicleType],prices[i]);
+    assert.match(getFormulaDuration(formula,vehicleType),/^Env\. /);
+    const booking=prepareBooking({...sample,formulaId:id,vehicleType,selectedAddonIds:[],distanceKm:5});
+    assert.equal(booking.total,prices[i]+',00 €');
+    assert.ok(booking.rows.some(([k,v])=>k==='Véhicule'&&v===VEHICLE_OPTIONS.find(x=>x.id===vehicleType)?.label));
+    for (const mail of Object.values(renderEmails(booking,'UTILITAIRE-TEST'))) assert.ok(mail.textContent.includes(prices[i]+',00 €'));
+  }
+  for(const formulaId of Object.keys(expected)) {
+    assert.equal(prepareBooking({...sample,formulaId,vehicleType:'utilitaire_sportive',selectedAddonIds:[]}).total,'Sur devis');
+  }
+});
+test('cargo surcharge depends on each vehicle independently, not available on exterior or car', async () => {
+  const { CARGO_ADDON_ID, getBookingAddons } = await import('../src/data/addons.ts');
+  for(const category of ['interieur','pack_integral'] as const) {
+    assert.equal(getBookingAddons('utilitaire_cat1',category).find(a=>a.id===CARGO_ADDON_ID)?.price,20);
+    assert.equal(getBookingAddons('utilitaire_cat2',category).find(a=>a.id===CARGO_ADDON_ID)?.price,30);
+  }
+  const input={...sample,formulaId:'pack-essentiel',vehicleType:'utilitaire_cat1',selectedAddonIds:[CARGO_ADDON_ID],secondVehicle:{vehicleType:'utilitaire_cat2',formulaId:'pack-prestige',selectedAddonIds:[CARGO_ADDON_ID],model:'Master'},distanceKm:20};
+  assert.equal(prepareBooking(input).total,'384,50 €');
+  assert.equal(prepareBooking(input).rows.filter(([k])=>k==='Déplacement estimé').length,1);
+  assert.throws(()=>prepareBooking({...input,selectedAddonIds:[CARGO_ADDON_ID,CARGO_ADDON_ID]}));
+  assert.throws(()=>prepareBooking({...input,formulaId:'ext-essentiel'}));
+  assert.throws(()=>prepareBooking({...input,vehicleType:'citadine'}));
+  assert.throws(()=>prepareBooking({...input,selectedAddonIds:['ext-essentiel-option']}));
+  assert.throws(()=>prepareBooking({...input,selectedAddonIds:['ext-premium-option']}));
+  assert.throws(()=>prepareBooking({...input,secondVehicle:{...input.secondVehicle,formulaId:'ext-premium'}}));
+});
+test('car price matrix remains unchanged for all existing formulas', async () => {
+ const { FORMULAS } = await import('../src/data/packages.ts');
+ const expected:Record<string,[number,number,number]>={
+  'int-essentiel':[44,54,64], 'int-confort':[64,74,84], 'int-prestige':[94,104,114],
+  'ext-essentiel':[34,34,49], 'ext-premium':[49,49,64],
+  'pack-essentiel':[64,74,94], 'pack-confort':[94,104,134], 'pack-prestige':[134,144,164],
+ };
+ for(const [id,prices] of Object.entries(expected)) for(const [i,vehicleType] of (['citadine','routiere','suv'] as const).entries()){
+   const formula=FORMULAS.find(f=>f.id===id)!;
+   assert.equal(formula.prices[vehicleType],prices[i]);
+   assert.equal(prepareBooking({...sample,formulaId:id,vehicleType,selectedAddonIds:[],distanceKm:5}).total,prices[i]+',00 €');
+ }
+});
+
+test('monthly utility offer is indicative only; fleet requests never book or calculate a price', async () => {
+ const {monthlyUtilityOffer} = await import('../src/fleet.js');
+ assert.deepEqual(monthlyUtilityOffer.rows.map(r=>[r.cat1,r.cat2]), [[75,85],[65,75],[99.5,119]]);
+ assert.match(monthlyUtilityOffer.condition,/2 véhicules au même endroit/);
+ assert.match(monthlyUtilityOffer.terms,/devis/);
+ const sampleFleet={kind:'fleet',fullName:'TEST DÉMONSTRATION',email:'client@example.com',phone:'0612345678',company:'Test',city:'Orange',freq:'Mensuel',note:'',rows:[{n:'2',cat:'Utilitaire compact',model:'Kangoo',service:'Intérieur et extérieur'},{n:'3',cat:'Fourgon',model:'Master',service:'Intérieur et extérieur'}]};
+ const booking=prepareBooking(sampleFleet);
+ assert.equal(booking.total,'Sur devis');
+ assert.ok('fleet' in booking && booking.fleet);
+ assert.match(renderEmails(booking,'FLOTTE-TEST').customer.htmlContent,/Aucun rendez-vous/);
+});

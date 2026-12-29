@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FORMULAS, VEHICLE_OPTIONS } from '../data/packages';
+import { FORMULAS, VEHICLE_OPTIONS, getFormulaDuration, isPricedUtility, UTILITY_CARGO_INCLUDED, UTILITY_CARGO_EXTRA } from '../data/packages';
 import { Category, VehicleType, Formula } from '../types';
 import { CheckCircle2, Clock, Sparkles, Car, Shield, ArrowRight, HelpCircle } from 'lucide-react';
 
@@ -176,7 +176,7 @@ export const FormulasSection: React.FC<FormulasSectionProps> = ({ onSelectFormul
                     </span>
                     <div className="flex items-center space-x-1 text-gray-400 text-xs">
                       <Clock className="w-3.5 h-3.5 text-[#25D366]" />
-                      <span>{formula.duration}</span>
+                      <span>{getFormulaDuration(formula, selectedVehicle)}</span>
                     </div>
                   </div>
 
@@ -221,7 +221,7 @@ export const FormulasSection: React.FC<FormulasSectionProps> = ({ onSelectFormul
                     <span className="text-xs font-semibold uppercase tracking-wider text-gray-300 block mb-2">
                       Prestations incluses :
                     </span>
-                    {formula.features.map((feature, idx) => (
+                    {[...formula.features,...(isPricedUtility(selectedVehicle)&&formula.category!=='exterieur'?['Nettoyage courant de la zone de chargement inclus']:[])].map((feature, idx) => (
                       <div key={idx} className="flex items-start space-x-2.5 text-xs sm:text-sm text-gray-200 leading-relaxed">
                         <CheckCircle2 className="w-4 h-4 text-[#25D366] shrink-0 mt-0.5" />
                         <span>{feature}</span>
@@ -239,7 +239,7 @@ export const FormulasSection: React.FC<FormulasSectionProps> = ({ onSelectFormul
                       : 'bg-white/10 hover:bg-[#25D366] text-white hover:text-black border border-white/15'
                   }`}
                 >
-                  <span>Réserver cette formule</span>
+                  <span>{typeof currentPrice==='number'?'Réserver cette formule':'Demander un devis'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -252,6 +252,7 @@ export const FormulasSection: React.FC<FormulasSectionProps> = ({ onSelectFormul
           <span className="text-[#25D366] font-bold text-base leading-none mt-0.5">*</span>
           <span className="leading-relaxed text-left sm:text-center">
             Véhicule très encrassé, poils d'animaux abondants ou taches profondes : un supplément de 20€ à 40€ peut être appliqué après diagnostic visuel.
+            {isPricedUtility(selectedVehicle)&&activeCategory!=='exterieur'&&<><br/>{UTILITY_CARGO_INCLUDED}<br/>{UTILITY_CARGO_EXTRA} Aucun autre supplément pour le même encrassement.</>}
           </span>
         </div>
       </div>

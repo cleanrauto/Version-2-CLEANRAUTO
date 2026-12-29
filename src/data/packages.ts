@@ -1,4 +1,4 @@
-import { Formula, VehicleOption } from '../types';
+import { Formula, VehicleOption, VehicleType } from '../types';
 
 export const VEHICLE_OPTIONS: VehicleOption[] = [
   {
@@ -17,9 +17,19 @@ export const VEHICLE_OPTIONS: VehicleOption[] = [
     examples: 'Classe C, 508 Break, 3008, Tiguan, Q5, X1, X3...',
   },
   {
+    id: 'utilitaire_cat1',
+    label: 'UTILITAIRE CATÉGORIE 1',
+    examples: 'Kangoo, Partner, Berlingo, Caddy…',
+  },
+  {
+    id: 'utilitaire_cat2',
+    label: 'UTILITAIRE CATÉGORIE 2',
+    examples: 'Trafic, Sprinter, Transporter…',
+  },
+  {
     id: 'utilitaire_sportive',
-    label: 'UTILITAIRE / SPORTIVE',
-    examples: 'Kangoo, Trafic, Master, Porsche, Ferrari...',
+    label: 'AUTRES UTILITAIRES / SPORTIVES',
+    examples: 'Poids lourds • Sur devis',
   },
   {
     id: 'remise_a_neuf',
@@ -42,6 +52,8 @@ export const FORMULAS: Formula[] = [
       citadine: 44,
       routiere: 54,
       suv: 64,
+      utilitaire_cat1: 79,
+      utilitaire_cat2: 89,
       utilitaire_sportive: 'sur Devis',
       remise_a_neuf: 'sur Devis',
     },
@@ -63,6 +75,8 @@ export const FORMULAS: Formula[] = [
       citadine: 64,
       routiere: 74,
       suv: 84,
+      utilitaire_cat1: 89,
+      utilitaire_cat2: 109,
       utilitaire_sportive: 'sur Devis',
       remise_a_neuf: 'sur Devis',
     },
@@ -88,6 +102,8 @@ export const FORMULAS: Formula[] = [
       citadine: 94,
       routiere: 104,
       suv: 114,
+      utilitaire_cat1: 119,
+      utilitaire_cat2: 139,
       utilitaire_sportive: 'sur Devis',
       remise_a_neuf: 'sur Devis',
     },
@@ -117,7 +133,9 @@ export const FORMULAS: Formula[] = [
       citadine: 34,
       routiere: 34,
       suv: 49,
-      utilitaire_sportive: 64,
+      utilitaire_cat1: 65,
+      utilitaire_cat2: 82,
+      utilitaire_sportive: 'sur Devis',
       remise_a_neuf: 'sur Devis',
     },
     features: [
@@ -141,7 +159,9 @@ export const FORMULAS: Formula[] = [
       citadine: 49,
       routiere: 49,
       suv: 64,
-      utilitaire_sportive: 79,
+      utilitaire_cat1: 93,
+      utilitaire_cat2: 112,
+      utilitaire_sportive: 'sur Devis',
       remise_a_neuf: 'sur Devis',
     },
     features: [
@@ -170,6 +190,8 @@ export const FORMULAS: Formula[] = [
       citadine: 64,
       routiere: 74,
       suv: 94,
+      utilitaire_cat1: 129,
+      utilitaire_cat2: 149,
       utilitaire_sportive: 'sur Devis',
       remise_a_neuf: 'sur Devis',
     },
@@ -191,6 +213,8 @@ export const FORMULAS: Formula[] = [
       citadine: 94,
       routiere: 104,
       suv: 134,
+      utilitaire_cat1: 149,
+      utilitaire_cat2: 169,
       utilitaire_sportive: 'sur Devis',
       remise_a_neuf: 'sur Devis',
     },
@@ -213,6 +237,8 @@ export const FORMULAS: Formula[] = [
       citadine: 134,
       routiere: 144,
       suv: 164,
+      utilitaire_cat1: 169,
+      utilitaire_cat2: 199,
       utilitaire_sportive: 'sur Devis',
       remise_a_neuf: 'sur Devis',
     },
@@ -223,3 +249,27 @@ export const FORMULAS: Formula[] = [
     ],
   },
 ];
+
+export function isPricedUtility(vehicle: VehicleType): vehicle is 'utilitaire_cat1' | 'utilitaire_cat2' {
+  return vehicle === 'utilitaire_cat1' || vehicle === 'utilitaire_cat2';
+}
+
+export const UTILITY_CARGO_INCLUDED = 'Le nettoyage courant de la zone de chargement est inclus dans les formules Intérieur et Pack Intégral.';
+export const UTILITY_CARGO_EXTRA = 'Zone de chargement très encrassée : +20 € (catégorie 1), +30 € (catégorie 2).';
+
+const UTILITY_DURATIONS: Record<string, [string,string]> = {
+  'int-essentiel': ['1h30', '2h'],
+  'int-confort': ['2h', '2h30'],
+  'int-prestige': ['2h45', '3h15'],
+  'ext-essentiel': ['1h15', '1h45'],
+  'ext-premium': ['2h', '2h30'],
+  'pack-essentiel': ['2h45 – 3h', '3h30'],
+  'pack-confort': ['3h15', '3h45'],
+  'pack-prestige': ['3h30', '4h30'],
+};
+
+export function getFormulaDuration(formula: Formula, vehicle: VehicleType): string {
+  if (isPricedUtility(vehicle)) return 'Env. ' + UTILITY_DURATIONS[formula.id][vehicle === 'utilitaire_cat1' ? 0 : 1];
+  if (vehicle === 'utilitaire_sportive') return 'À confirmer';
+  return formula.duration;
+}

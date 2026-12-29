@@ -1,4 +1,6 @@
-import { AddonOption } from '../types';
+import { AddonOption, Category, VehicleType } from '../types';
+
+import { isPricedUtility } from './packages';
 
 export const ADDONS: AddonOption[] = [
   {
@@ -52,3 +54,21 @@ export const ADDONS: AddonOption[] = [
     icon: 'Wind',
   },
 ];
+
+
+export const CARGO_ADDON_ID = 'zone-chargement-encrassee';
+export function getBookingAddons(vehicle: VehicleType, category: Category): AddonOption[] {
+  if (!isPricedUtility(vehicle)) return ADDONS;
+  // Preserve the published car options; the dedicated utility packs must not
+  // be bypassed by lower-priced car exterior options.
+  const available = ADDONS.filter(a => a.id !== 'ext-essentiel-option' && a.id !== 'ext-premium-option');
+  if (category !== 'exterieur') available.push({
+    id: CARGO_ADDON_ID,
+    name: 'Zone de chargement très encrassée',
+    tagline: 'Nettoyage approfondi en complément du nettoyage courant inclus',
+    price: vehicle === 'utilitaire_cat1' ? 20 : 30,
+    description: 'Supplément si la zone de chargement est très encrassée.',
+    icon: 'Sparkles',
+  });
+  return available;
+}

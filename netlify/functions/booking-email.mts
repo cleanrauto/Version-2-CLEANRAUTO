@@ -3,7 +3,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import nodemailer from 'nodemailer';
 import type { SendMailOptions } from 'nodemailer';
 import { FORMULAS, VEHICLE_OPTIONS } from '../../src/data/packages';
-import { ADDONS } from '../../src/data/addons';
+import { getBookingAddons } from '../../src/data/addons';
 import { BOOKING_TIME_SLOTS, isValidBookingDate, normalizeAddonIds } from '../../src/utils/bookingRules';
 import type { VehicleType } from '../../src/types';
 
@@ -17,9 +17,10 @@ function vehicleQuote(input: any) {
   const formula = FORMULAS.find(item => item.id === input.formulaId);
   const vehicle = VEHICLE_OPTIONS.find(item => item.id === input.vehicleType);
   if (!formula || !vehicle) throw new Error('invalid');
-  if (!Array.isArray(input.selectedAddonIds) || input.selectedAddonIds.length > ADDONS.length || input.selectedAddonIds.some((id: unknown) => !ADDONS.some(item => item.id === id))) throw new Error('invalid');
+  const availableAddons = getBookingAddons(vehicle.id, formula.category);
+  if (!Array.isArray(input.selectedAddonIds) || input.selectedAddonIds.length > availableAddons.length || input.selectedAddonIds.some((id: unknown) => !availableAddons.some(item => item.id === id))) throw new Error('invalid');
   if (normalizeAddonIds(input.selectedAddonIds).length !== input.selectedAddonIds.length) throw new Error('invalid');
-  const addons = ADDONS.filter(item => input.selectedAddonIds.includes(item.id));
+  const addons = availableAddons.filter(item => input.selectedAddonIds.includes(item.id));
   const price = formula.prices[vehicle.id as VehicleType];
   const subtotal = typeof price === 'number' ? price + addons.reduce((sum, item) => sum + item.price, 0) : null;
   return { formula, vehicle, addons, price, subtotal };

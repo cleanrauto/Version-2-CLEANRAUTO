@@ -11,12 +11,12 @@ import img7 from './assets/images/utilitaire-interieur-avant.webp'
 import img8 from './assets/images/utilitaire-renault-apres.webp'
 import img9 from './assets/images/utilitaire-renault-avant.webp'
 const pictures:Record<string,string>={'hyundai-i30-apres':img0,'hyundai-i30-avant':img1,'porsche-cayenne-apres':img2,'porsche-cayenne-avant':img3,'porsche-exterieur-apres':img4,'porsche-exterieur-avant':img5,'utilitaire-interieur-apres':img6,'utilitaire-interieur-avant':img7,'utilitaire-renault-apres':img8,'utilitaire-renault-avant':img9}
-import React,{useState} from 'react'
+import React,{useState,useEffect} from 'react'
 import {Truck,Plus,Trash2,MapPin,CalendarDays,Check,ArrowRight,Building2,ChevronLeft,ChevronRight} from 'lucide-react'
-import {FORMULAS,VEHICLE_OPTIONS} from './data/packages'
+import {FORMULAS,VEHICLE_OPTIONS,UTILITY_CARGO_INCLUDED,UTILITY_CARGO_EXTRA} from './data/packages'
 export const services=[
 ['flotte','Entretien de flotte','Entreprises, artisans et collectivités','Organisez le nettoyage de vos véhicules sur votre site, à Orange et aux alentours. Précisez vos besoins par catégorie pour recevoir un devis adapté à votre parc.','utilitaire-interieur'],
-['utilitaires','Nettoyage d’utilitaires','Cabine et espace de chargement','Poussière de chantier dans les tapis, traces sur les plastiques ou banquette tachée ? Distinguez les besoins de la cabine de ceux de la zone de chargement.','utilitaire-renault','Indiquez le modèle et la longueur du fourgon.','Précisez si le chargement sera vidé avant le rendez-vous.','Signalez les résidus de chantier ou les taches particulières.','Sur devis','Préparer mon devis'],
+['utilitaires','Nettoyage d’utilitaires','Cabine et espace de chargement','Nettoyage à domicile ou sur votre lieu de travail. Choisissez une formule selon le gabarit et l’état de votre utilitaire : cabine, zone de chargement, extérieur ou pack intégral.','utilitaire-renault','Indiquez le modèle et la longueur du fourgon.','Précisez si le chargement sera vidé avant le rendez-vous.','Signalez une zone de chargement très encrassée lors de la réservation.','Sur devis','Préparer mon devis'],
 ['leasing','Restitution de leasing','Avant le retour en concession','Préparez votre véhicule avant la fin de votre LOA ou LLD. Un habitacle propre et une carrosserie lavée facilitent le contrôle visuel lors de la restitution.','porsche-exterieur','Retirez les effets personnels et videz le coffre.','Vérifiez les sièges, les tapis et les seuils de porte.','Prévoyez le séchage des textiles avant la restitution.','Pack Intégral Confort','Le nettoyage ne répare pas les rayures et ne garantit pas l’absence de frais de restitution.'],
 ['poils','Retrait des poils d’animaux','Sièges, tapis et coffre','Les fibres du coffre et les tapis retiennent les poils. Indiquez où voyage votre animal pour concentrer le travail sur les zones les plus touchées.','porsche-cayenne','Sélectionnez une formule intérieure.','Ajoutez l’option poils d’animaux à 10 €.','En cas de forte accumulation, un supplément peut être proposé après diagnostic.','Essentiel Intérieur','Le montant dépend du gabarit et de l’état du véhicule. Illustration d’un nettoyage intérieur.'],
 ['textiles','Nettoyage des sièges et moquettes','Entretien des textiles automobiles','Une auréole sur le siège passager ou des tapis encrassés ? Choisissez le soin selon la surface à nettoyer et le revêtement de vos sièges.','hyundai-i30','Moquettes et tapis • formule Confort.','Sièges en tissu • formule Prestige ou option ciblée.','Précisez la nature et l’ancienneté des taches.','Prestige Intérieur','Le séchage dépend de la météo. Certaines marques anciennes peuvent rester visibles.'],
@@ -35,7 +35,7 @@ export const cities=[
 ['bagnols','Bagnols-sur-Cèze','Pour deux utilitaires au même endroit, un seul trajet est compté. Pour un parc plus important, demandez un devis par catégorie.','flotte']]
 export const all=[...services,...cities]
 export const href=(id:string)=>'/'+routes[id as keyof typeof routes]+'/'
-import {categories,treatments,frequencies} from './fleet'
+import {categories,treatments,frequencies,monthlyUtilityOffer} from './fleet'
 const names=['Mercedes Sprinter','Renault Master','Hyundai i30','Porsche Cayenne','Porsche Cayenne']
 const images=['utilitaire-interieur','utilitaire-renault','hyundai-i30','porsche-cayenne','porsche-exterieur']
 function Photos({photo}:{photo:string}){
@@ -44,10 +44,31 @@ function Photos({photo}:{photo:string}){
 }
 function Intro({tag,title,green,body}:{tag:string,title:string,green:string,body:string}){return <div className="intro"><small>{tag}</small><h1>{title} <span className="green-gradient-text">{green}</span></h1><p>{body}</p></div>}
 const group=(key:number)=>({key,n:'1',cat:categories[3],service:treatments[0],model:''})
-function Select({label,items,value,set}:{label:string,items:string[],value:string,set:(v:string)=>void}){return <label>{label}<select value={value} onChange={e=>set(e.target.value)}>{items.map(x=><option key={x}>{x}</option>)}</select></label>}
+function Select({label,items,value,set,display}:{label:string,items:string[],value:string,set:(v:string)=>void,display?:(v:string)=>string}){return <label>{label}<select value={value} onChange={e=>set(e.target.value)}>{items.map(x=><option key={x} value={x}>{display?display(x):x}</option>)}</select></label>}
+const fleetCategoryLabel=(v:string)=>v===categories[3]?'Utilitaire catégorie 1 (compact)':v===categories[4]?'Utilitaire catégorie 2 (fourgon)':v
+function MonthlyUtilityOffer({onSelect}:{onSelect?:()=>void}){
+ const euro=(n:number)=>n.toLocaleString('fr-FR',{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2})+' €'
+ return <section className="glass-card box my-6 border border-[#25D366]/30" aria-labelledby="monthly-utility-offer-title">
+  <small>Offre professionnels · entretien régulier</small>
+  <h2 id="monthly-utility-offer-title">{monthlyUtilityOffer.title}</h2>
+  <p>{monthlyUtilityOffer.condition}</p>
+  <div className="overflow-x-auto"><table className="w-full text-sm text-left">
+   <thead><tr><th className="p-3" scope="col">Formule</th><th className="p-3" scope="col">Catégorie 1 · Kangoo, Partner, Berlingo, Caddy</th><th className="p-3" scope="col">Catégorie 2 · Trafic, Sprinter, Transporter, Master, Ducato, Boxer…</th></tr></thead>
+   <tbody>{monthlyUtilityOffer.rows.map(r=><tr key={r.label} className="border-t border-white/10"><th scope="row" className="p-3">{r.label}</th><td className="p-3 font-semibold text-[#25D366]">{euro(r.cat1)}</td><td className="p-3 font-semibold text-[#25D366]">{euro(r.cat2)}</td></tr>)}</tbody>
+  </table></div>
+  <p>{monthlyUtilityOffer.terms}</p>
+  <a className="action green-gradient-bg" href={onSelect?'#devis-flotte':href('flotte')+'?offre=entretien-mensuel#devis-flotte'} onClick={onSelect}>Demander mon devis mensuel <ArrowRight size={16}/></a>
+ </section>
+}
 export function Fleet(){
  const [rows,update]=useState([group(1)]),[freq,f]=useState(frequencies[0]),[city,c]=useState(''),[review,show]=useState(false),[note,setNote]=useState(''),[company,setCompany]=useState('')
  const [busy,lock]=useState(false),[error,warn]=useState(''),[sent,done]=useState('')
+ function selectMonthlyOffer(){
+  f('Mensuel');show(false)
+  update(existing=>existing.length===1&&existing[0].n==='1'&&!existing[0].model&&existing[0].cat===categories[3]?existing.map(r=>({...r,n:'2'})):existing)
+ }
+ useEffect(()=>{if(new URLSearchParams(window.location.search).get('offre')==='entretien-mensuel')selectMonthlyOffer()},[])
+
  async function submit(e:React.FormEvent<HTMLFormElement>){
    e.preventDefault()
    if(busy)return
@@ -68,11 +89,12 @@ export function Fleet(){
  if(sent)return <div role="status"><Intro tag="Devis de flotte" title="Votre demande est" green="bien reçue" body={sent}/><p className="text-center">Nous vous recontacterons pour préciser les modalités. Aucun rendez-vous n’est encore fixé.</p></div>
  const total=rows.reduce((s,r)=>s+Number(r.n),0)
  return <><Intro tag="Espace professionnels" title="Entretien de" green="flotte automobile" body={services[0][3]}/>
- <div className="cols"><form className="glass-card box" onSubmit={submit} onChange={()=>{show(false);warn('')}}><input hidden name="website" autoComplete="off"/><fieldset className="formBody" disabled={busy}>
+ <MonthlyUtilityOffer onSelect={selectMonthlyOffer}/>
+ <div className="cols"><form id="devis-flotte" className="glass-card box scroll-mt-24" onSubmit={submit} onChange={()=>{show(false);warn('')}}><input hidden name="website" autoComplete="off"/><fieldset className="formBody" disabled={busy}>
  <small><Truck/> 1. Composition de votre flotte</small>
  {rows.map((r,i)=>{const change=(key:string,value:string)=>update(rows.map(a=>a.key===r.key?{...a,[key]:value,...(key==='cat'&&a.service===treatments[3]&&![categories[3],categories[4]].includes(value)?{service:treatments[0]}:{})}:a));return <fieldset key={r.key}><div className="bar"><strong>Groupe {i+1}</strong>{rows.length>1&&<button type="button" aria-label={'Retirer le groupe '+(i+1)} onClick={()=>{update(rows.filter(a=>a.key!==r.key));show(false)}}><Trash2 size={17}/> Retirer</button>}</div>
  <div className="fields"><label>Nombre de véhicules<input type="number" inputMode="numeric" min="1" max="9999" required value={r.n} onChange={e=>change('n',e.target.value)}/></label>
- <Select label="Catégorie" items={categories} value={r.cat} set={v=>change('cat',v)}/><label>Modèles <input maxLength={90} placeholder="Ex. Ford Transit Connect" value={r.model} onChange={e=>change('model',e.target.value)}/></label>
+ <Select label="Catégorie" items={categories} value={r.cat} set={v=>change('cat',v)} display={fleetCategoryLabel}/><label>Modèles <input maxLength={90} placeholder="Ex. Ford Transit Connect" value={r.model} onChange={e=>change('model',e.target.value)}/></label>
  <Select label="Prestation souhaitée" items={r.cat===categories[3]||r.cat===categories[4]?treatments:treatments.filter((_,k)=>k!==3||r.service===treatments[3])} value={r.service} set={v=>change('service',v)}/></div></fieldset>})}
  <button disabled={rows.length>=20} type="button" className="more" onClick={()=>{update([...rows,group(rows[rows.length-1].key+1)]);show(false)}}><Plus size={18}/>Ajouter une catégorie de véhicules</button>
  <small><CalendarDays/> 2. Organisation des passages</small>
@@ -80,9 +102,9 @@ export function Fleet(){
  <label>Contraintes et précisions<textarea maxLength={1000} placeholder="Plusieurs sites, horaires de rotation, état des véhicules, date souhaitée…" value={note} onChange={e=>setNote(e.target.value)}/></label>
  <small><Building2/> 3. Vos coordonnées</small><div className="fields"><label>Société<input required maxLength={120} placeholder="Nom de l’entreprise" value={company} onChange={e=>setCompany(e.target.value)}/></label><label>Contact<input name="contact" required maxLength={120} placeholder="Prénom et nom"/></label><label>Téléphone<input type="tel" name="phone" required maxLength={30} minLength={8} placeholder="06 …"/></label><label>E-mail professionnel<input type="email" name="email" required maxLength={254} placeholder="contact@entreprise.fr"/></label></div>
  {!review&&<button className="action green-gradient-bg">Vérifier ma demande <ArrowRight size={17}/></button>}<p className="hint">Demande de devis sans engagement. Vos coordonnées servent à traiter votre demande.</p>
- {review&&<div id="fleet-review" role="status" className="review"><b><Check/> Récapitulatif de la demande</b><p>{company} {city} · {freq}</p>{rows.map(r=><p key={r.key}>{r.n} × {r.cat} {r.model} · {r.service}</p>)}<p>{note}</p><strong>{total} véhicule{total>1?'s':''} · Devis personnalisé</strong><button type="submit" className="action green-gradient-bg" disabled={busy}>{busy?'Envoi en cours…':'Envoyer ma demande de devis'}</button></div>}
+ {review&&<div id="fleet-review" role="status" className="review"><b><Check/> Récapitulatif de la demande</b><p>{company} {city} · {freq}</p>{rows.map(r=><p key={r.key}>{r.n} × {fleetCategoryLabel(r.cat)} {r.model} · {r.service}</p>)}<p>{note}</p><strong>{total} véhicule{total>1?'s':''} · Devis personnalisé</strong><button type="submit" className="action green-gradient-bg" disabled={busy}>{busy?'Envoi en cours…':'Envoyer ma demande de devis'}</button></div>}
  {error&&<p role="alert" className="text-red-300">{error}</p>}</fieldset></form>
- <aside><div className="glass-card box"><small>Votre demande</small><h2 aria-live="polite">{total} véhicule{total>1?'s':''}</h2>{rows.map(r=><div className="item" key={r.key}><b>{r.n||0} × {r.cat} {r.model}</b><p>{r.service}</p></div>)}<div className="item"><CalendarDays size={16}/> {freq}</div><div className="item"><MapPin size={16}/> {city||'Commune à préciser'}</div><p>Le devis tient compte du nombre de véhicules, de leur état et de la fréquence des passages.</p></div><Photos photo="utilitaire-interieur"/></aside></div>
+ <aside><div className="glass-card box"><small>Votre demande</small><h2 aria-live="polite">{total} véhicule{total>1?'s':''}</h2>{rows.map(r=><div className="item" key={r.key}><b>{r.n||0} × {fleetCategoryLabel(r.cat)} {r.model}</b><p>{r.service}</p></div>)}<div className="item"><CalendarDays size={16}/> {freq}</div><div className="item"><MapPin size={16}/> {city||'Commune à préciser'}</div><p>Le devis tient compte du nombre de véhicules, de leur état et de la fréquence des passages.</p></div><Photos photo="utilitaire-renault"/></aside></div>
  <a className="item" href={href('utilitaires')}>Découvrir le nettoyage des utilitaires <ArrowRight size={17}/></a><details><summary>Peut-on organiser le nettoyage par roulement ?</summary>Oui. Indiquez combien de véhicules peuvent être immobilisés en même temps et les heures de départ. Le planning sera convenu avant le premier passage.</details></>
 }
 function Service({data}:{data:string[]}){
@@ -90,9 +112,12 @@ function Service({data}:{data:string[]}){
  const util=id==='utilitaires'
  const formula=FORMULAS.find(x=>x.name===plan)
  const price=formula?.prices[VEHICLE_OPTIONS[type].id]
- return <><Intro tag={tag} title={title} green="à Orange" body={body}/><div className="cols"><div><Photos photo={photo}/></div><aside className="box glass-card"><small>{util?'Pour les professionnels':'Notre recommandation'}</small><h2>{plan}</h2>{[a,b,c].map(x=><div className="item" key={x}><Check size={17}/>{x}</div>)}
+ return <><Intro tag={tag} title={title} green="à Orange" body={body}/><div className="cols"><div><Photos photo={photo}/></div><aside className="box glass-card"><small>{util?'Passage ponctuel ou flotte':'Notre recommandation'}</small><h2>{util?'Préparer votre intervention':plan}</h2>{[a,b,c].map(x=><div className="item" key={x}><Check size={17}/>{x}</div>)}
  {!util&&<><Select label="Votre véhicule" items={VEHICLE_OPTIONS.map(v=>v.label)} value={VEHICLE_OPTIONS[type].label} set={v=>set(VEHICLE_OPTIONS.findIndex(x=>x.label===v))}/><h2>{typeof price==='number'?(price+(id==='poils'?10:0))+' € TTC':'Sur devis'}</h2><p>{info}</p></>}
- <a className="action green-gradient-bg" href={util?href('flotte'):'/reservation/?formule='+formula?.id+'&vehicule='+VEHICLE_OPTIONS[type].id+(id==='poils'?'&option=dog-hair':'')}>{util?'Préparer mon devis':'Voir la réservation'} <ArrowRight size={16}/></a></aside></div></>
+ <a className="action green-gradient-bg" href={util?href('flotte'):'/reservation/?formule='+formula?.id+'&vehicule='+VEHICLE_OPTIONS[type].id+(id==='poils'?'&option=dog-hair':'')}>{util?'Demander un devis flotte':'Voir la réservation'} <ArrowRight size={16}/></a></aside></div>
+ {util&&<section className="glass-card box mt-6"><h2>Tarifs utilitaires · passage ponctuel</h2><p>{UTILITY_CARGO_INCLUDED}</p><p>{UTILITY_CARGO_EXTRA}</p><div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr><th className="p-3">Formule</th><th className="p-3">Catégorie 1 · Kangoo, Partner, Berlingo, Caddy</th><th className="p-3">Catégorie 2 · Trafic, Sprinter, Transporter, Master, Ducato, Boxer…</th></tr></thead><tbody>{FORMULAS.map(f=><tr key={f.id} className="border-t border-white/10"><th className="p-3">{f.name}</th>{(['utilitaire_cat1','utilitaire_cat2'] as const).map(v=><td key={v} className="p-3"><a className="text-[#25D366] underline" href={'/reservation/?formule='+f.id+'&vehicule='+v}>{f.prices[v]} €</a></td>)}</tr>)}</tbody></table></div><p>Autres utilitaires (poids lourds) et sportives : sur devis. Frais de déplacement selon l’adresse. Pour plusieurs véhicules ou des passages réguliers, demandez un devis personnalisé.</p></section>}
+ {util&&<MonthlyUtilityOffer/>}
+ </>
 }
 const advice:Record<string,string[]>={
   "orange": [

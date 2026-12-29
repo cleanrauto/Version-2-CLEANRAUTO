@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { FORMULAS, VEHICLE_OPTIONS } from '../data/packages';
-import { ADDONS } from '../data/addons';
+import { FORMULAS, VEHICLE_OPTIONS, isPricedUtility, UTILITY_CARGO_INCLUDED } from '../data/packages';
+import { getBookingAddons } from '../data/addons';
 import { BOOKING_TIME_SLOTS, todayInParis, isValidBookingDate, normalizeAddonIds, toggleAddonId } from '../utils/bookingRules';
 import { AddressPicker, AddressTravel } from './AddressPicker';
 import { audienceEvent } from '../utils/analytics';
@@ -113,12 +113,14 @@ export const BookingSection: React.FC<BookingSectionProps> = ({
  const [second,setSecond]=useState({vehicleType:'citadine' as VehicleType,formulaId:'int-prestige',selectedAddonIds:[] as string[],model:''});
  const plan2=FORMULAS.find(f=>f.id===second.formulaId)!;
  const base2=plan2.prices[second.vehicleType];
- const extras2=ADDONS.filter(a=>second.selectedAddonIds.includes(a.id));
+ const availableAddons2=getBookingAddons(second.vehicleType,plan2.category);
+ const extras2=availableAddons2.filter(a=>second.selectedAddonIds.includes(a.id));
  const total2=typeof base2==='number'?base2+extras2.reduce((sum,a)=>sum+a.price,0):null;
  const price2=total2===null?'Sur devis':total2+'€';
  const isDevis=typeof formulaPrice!=='number'||(duo&&total2===null);
 
-  const selectedAddons = ADDONS.filter((a) => bookingState.selectedAddonIds.includes(a.id));
+  const availableAddons = getBookingAddons(bookingState.vehicleType,currentFormula.category);
+  const selectedAddons = availableAddons.filter((a) => bookingState.selectedAddonIds.includes(a.id));
   const addonsTotalPrice = selectedAddons.reduce((sum, a) => sum + a.price, 0);
 
   const displacementFee = addressTravel?.fee || 0;
@@ -128,6 +130,19 @@ export const BookingSection: React.FC<BookingSectionProps> = ({
     ? 'Sur Devis'
     : !addressTravel ? 'Adresse à préciser' : `${grandTotalNumeric.toString().replace('.', ',')}€`;
 
+  // Remove options that cease to apply when a vehicle or formula changes.
+  useEffect(() => {
+    setBookingState(prev => {
+      const updated = prev.selectedAddonIds.filter(id=>availableAddons.some(a=>a.id===id));
+      return updated.length === prev.selectedAddonIds.length ? prev : {...prev,selectedAddonIds:updated};
+    });
+  }, [bookingState.vehicleType,currentFormula.category,bookingState.selectedAddonIds]);
+  useEffect(() => {
+    setSecond(prev => {
+      const updated = prev.selectedAddonIds.filter(id=>availableAddons2.some(a=>a.id===id));
+      return updated.length === prev.selectedAddonIds.length ? prev : {...prev,selectedAddonIds:updated};
+    });
+  }, [second.vehicleType,plan2.category,second.selectedAddonIds]);
   const handleVehicleChange = (v: VehicleType) => {
     setBookingState((prev) => ({ ...prev, vehicleType: v }));
   };
@@ -294,7 +309,7 @@ ${secondSummary}📍 *LIEU ET CRÉNEAU D'INTERVENTION*
       const response = await fetch('/.netlify/functions/booking-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ ...bookingState, ...(duo ? { secondVehicle: second } : {}), distanceKm: addressTravel.distanceKm, website }),
+        body: JSON.stringify({ ...bookingState, selectedAddonIds: selectedAddons.map(a=>a.id), ...(duo ? { secondVehicle: {...second,selectedAddonIds:extras2.map(a=>a.id)} } : {}), distanceKm: addressTravel.distanceKm, website }),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || result?.ok !== true) {
@@ -410,6 +425,7 @@ ${secondSummary}📍 *LIEU ET CRÉNEAU D'INTERVENTION*
                         }`}
                       >
                         {v.label}
+                        <span className="block text-[10px] mt-1 text-gray-300">{v.examples}</span>
                       </button>
                     ))}
                   </div>
@@ -466,8 +482,9 @@ ${secondSummary}📍 *LIEU ET CRÉNEAU D'INTERVENTION*
                   <label className="text-xs uppercase tracking-wider font-semibold text-[#25D366] block mb-2">
                     3. Options complémentaires souhaitées (Facultatif)
                   </label>
+                  {isPricedUtility(bookingState.vehicleType)&&currentFormula.category!=='exterieur'&&<p className="text-xs text-gray-300 mb-2">{UTILITY_CARGO_INCLUDED} Pour associer intérieur et extérieur, choisissez un Pack Intégral.</p>}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {ADDONS.map((addon) => {
+                    {availableAddons.map((addon) => {
                       const checked = bookingState.selectedAddonIds.includes(addon.id);
                       return (
                         <button
@@ -481,7 +498,7 @@ ${secondSummary}📍 *LIEU ET CRÉNEAU D'INTERVENTION*
                               : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
                           }`}
                         >
-                          <span className="line-clamp-1">{addon.name}</span>
+                          <span>{addon.name}</span>
                           <span className="font-bold text-[#25D366] shrink-0 pl-1">+{addon.price}€</span>
                         </button>
                       );
@@ -516,6 +533,7 @@ ${secondSummary}📍 *LIEU ET CRÉNEAU D'INTERVENTION*
                         }`}
                       >
                         {v.label}
+                        <span className="block text-[10px] mt-1 text-gray-300">{v.examples}</span>
                       </button>
                     ))}
                   </div>
@@ -572,8 +590,9 @@ ${secondSummary}📍 *LIEU ET CRÉNEAU D'INTERVENTION*
                   <label className="text-xs uppercase tracking-wider font-semibold text-[#25D366] block mb-2">
                     Options complémentaires souhaitées (Facultatif)
                   </label>
+                  {isPricedUtility(second.vehicleType)&&plan2.category!=='exterieur'&&<p className="text-xs text-gray-300 mb-2">{UTILITY_CARGO_INCLUDED} Pour associer intérieur et extérieur, choisissez un Pack Intégral.</p>}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {ADDONS.map((addon) => {
+                    {availableAddons2.map((addon) => {
                       const checked = second.selectedAddonIds.includes(addon.id);
                       return (
                         <button
@@ -587,7 +606,7 @@ ${secondSummary}📍 *LIEU ET CRÉNEAU D'INTERVENTION*
                               : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
                           }`}
                         >
-                          <span className="line-clamp-1">{addon.name}</span>
+                          <span>{addon.name}</span>
                           <span className="font-bold text-[#25D366] shrink-0 pl-1">+{addon.price}€</span>
                         </button>
                       );

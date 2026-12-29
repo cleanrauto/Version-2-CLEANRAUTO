@@ -1,4 +1,4 @@
-export type VehicleType = 'citadine' | 'routiere' | 'suv' | 'utilitaire_sportive' | 'remise_a_neuf';
+export type VehicleType = 'citadine' | 'routiere' | 'suv' | 'utilitaire_cat1' | 'utilitaire_cat2' | 'utilitaire_sportive' | 'remise_a_neuf';
 
 export type Category = 'interieur' | 'exterieur' | 'pack_integral';
 
