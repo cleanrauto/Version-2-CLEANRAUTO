@@ -157,6 +157,8 @@ return async function handler(request: Request) {
     if (ovh) {
       await ovh({ from: { name: business.name, address: business.email }, to: recipient,
         subject: template.subject, html: template.htmlContent, text: template.textContent,
+        headers: { 'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All',
+          ...(recipient.toLowerCase() === business.email ? { Precedence: 'bulk' } : {}) },
         replyTo: { name: template.replyTo.name, address: template.replyTo.email } });
       return;
     }

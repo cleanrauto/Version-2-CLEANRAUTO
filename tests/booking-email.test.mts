@@ -155,6 +155,10 @@ test('OVH transport preserves both emails without sharing contacts with Brevo', 
     assert.equal(sent[0].to, 'contact@cleanrauto.fr');
     assert.equal(sent[0].replyTo.address, sample.email);
     assert.equal(sent[1].to, sample.email);
+    assert.equal(sent[0].headers['Auto-Submitted'], 'auto-generated');
+    assert.equal(sent[0].headers['X-Auto-Response-Suppress'], 'All');
+    assert.equal(sent[0].headers.Precedence, 'bulk');
+    assert.equal(sent[1].headers.Precedence, undefined);
     assert.match(sent[1].text, /reste à confirmer/);
     assert.equal((await makeHandler(() => async () => { throw new Error('owner failed'); })(req())).status, 502);
     let n = 0;
