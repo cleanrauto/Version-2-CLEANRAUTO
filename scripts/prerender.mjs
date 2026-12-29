@@ -23,7 +23,16 @@ for(const [file,page] of extra){
   await writeFile(file,content);
 }
 for (const [file, page] of [...extra, ["dist/index.html", "/"], ["dist/nettoyage-interieur-voiture-orange/index.html", "interior"], ["dist/formules/index.html", "/formules/"], ["dist/options/index.html", "/options/"], ["dist/realisations-avis/index.html", "/realisations-avis/"], ["dist/faq/index.html", "/faq/"], ["dist/contact/index.html", "/contact/"], ["dist/reservation/index.html", "/reservation/"]]) {
-  const html = await readFile(file, 'utf8');
+  const html = (await readFile(file, 'utf8')).replace(/(<script type="application\/ld\+json">)([\s\S]*?)<\/script>/g, (original, tag, body) => {
+    const schema = JSON.parse(body);
+    const business = schema['@graph']?.find(item => item['@type'] === 'LocalBusiness');
+    if (!Array.isArray(business?.areaServed)) return original;
+    for (const name of ['Sérignan-du-Comtat', 'Caderousse', 'Jonquières']) {
+      if (!business.areaServed.some(item => item.name === name))
+        business.areaServed.push({'@type':'City',name});
+    }
+    return tag + JSON.stringify(schema) + '</script>';
+  });
   const marker = '<div id="root"></div>';
   if (!html.includes(marker)) throw new Error(`Missing React root in ${file}`);
   const shareImage = 'https://cleanrauto.fr/images/cleanrauto-partage.jpg';
