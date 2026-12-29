@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import handler, { prepareBooking, renderEmails } from '../netlify/functions/booking-email.mts';
+import { makeHandler, prepareBooking, renderEmails } from '../netlify/functions/booking-email.mts';
 import { BOOKING_TIME_SLOTS, todayInParis, isValidBookingDate, normalizeAddonIds, toggleAddonId } from '../src/utils/bookingRules.js';
 
+const handler = makeHandler();
 const sample = { fullName: 'Client test', phone: '0612345678', email: 'client@example.com', formulaId: 'int-prestige', vehicleType: 'citadine', selectedAddonIds: ['sand'], distanceKm: 20, isWorkplace: false, date: todayInParis(new Date(Date.now() + 86400000)), timeSlot: BOOKING_TIME_SLOTS[0].value, cityName: 'Camaret-sur-Aigues', customAddress: 'Adresse de démonstration', vehicleModelDetails: 'Hyundai i30', comments: '' };
 // Use a real existing option identifier, independent of its display name.
 const { ADDONS } = await import('../src/data/addons.ts');
@@ -134,3 +135,57 @@ test('Devis professionnel avec deux groupes et une fréquence', async()=>{
   assert.equal(sends[0].replyTo.email,payload.email);assert.equal(sends[1].to[0].email,payload.email)
  }finally{globalThis.fetch=orig;process.env=saved}
 })
+
+test('OVH transport preserves both emails without sharing contacts with Brevo', async () => {
+  const { makeHandler } = await import('../netlify/functions/booking-email.mts');
+  const old = { ...process.env };
+  const orig = globalThis.fetch;
+  const sent: any[] = [];
+  try {
+    process.env.BOOKING_EMAIL_PROVIDER = 'ovh';
+    delete process.env.OVH_SMTP_PASSWORD;
+    const ovh = makeHandler(() => async mail => { sent.push(mail); });
+    assert.equal((await ovh(req())).status, 503);
+    process.env.OVH_SMTP_PASSWORD = 'mock-password';
+    globalThis.fetch = async () => { throw new Error('external request forbidden in this test'); };
+    const res = await ovh(req());
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).confirmationSent, true);
+    assert.equal(sent.length, 2);
+    assert.equal(sent[0].to, 'contact@cleanrauto.fr');
+    assert.equal(sent[0].replyTo.address, sample.email);
+    assert.equal(sent[1].to, sample.email);
+    assert.equal(sent[0].headers['Auto-Submitted'], 'auto-generated');
+    assert.equal(sent[0].headers['X-Auto-Response-Suppress'], 'All');
+    assert.equal(sent[0].headers.Precedence, 'bulk');
+    assert.equal(sent[1].headers.Precedence, undefined);
+    assert.match(sent[1].text, /reste à confirmer/);
+    assert.equal((await makeHandler(() => async () => { throw new Error('owner failed'); })(req())).status, 502);
+    let n = 0;
+    const partial = await makeHandler(() => async () => { if (++n === 2) throw new Error('customer failed'); })(req());
+    assert.equal((await partial.json()).confirmationSent, false);
+    const fleet = {kind:'fleet',fullName:'Test',email:'client@example.com',phone:'0612345678',company:'Test',city:'Orange',freq:'Mensuel',note:'Rotation',rows:[{n:'5',cat:'Citadine',model:'Clio',service:'Intérieur'}]};
+    assert.equal((await ovh(req(fleet as any))).status, 200);
+    assert.equal(sent[2].to, 'contact@cleanrauto.fr');
+    assert.match(sent[2].subject, /Devis flotte/);
+  } finally { globalThis.fetch = orig; process.env = old; }
+});
+
+test('isolated preview refuses unauthenticated calls or any real recipient', async () => {
+  const old = {...process.env};
+  const sent:any[] = [];
+  try {
+    process.env.OVH_TEST_TOKEN='a-unique-preview-secret';
+    process.env.OVH_SMTP_PASSWORD='mock';
+    process.env.BOOKING_EMAIL_PROVIDER='brevo';
+    const fake = makeHandler(() => async mail => {sent.push(mail)}, true);
+    const signed = (body:any) => {const r=req(body);r.headers.set('x-cleanr-test-token', process.env.OVH_TEST_TOKEN!); return r;};
+    assert.equal((await fake(req(sample))).status,403);
+    assert.equal((await fake(signed({...sample,fullName:'TEST TECHNIQUE',email:'external@example.com'}))).status,403);
+    assert.equal((await fake(signed({...sample,fullName:'Normal',email:'contact@cleanrauto.fr'}))).status,403);
+    assert.equal(sent.length,0);
+    assert.equal((await fake(signed({...sample,fullName:'TEST TECHNIQUE - AUCUN RENDEZ-VOUS',email:'contact@cleanrauto.fr'}))).status,200);
+    assert.equal(sent.length,2);
+    assert.ok(sent.every(m=>m.to==='contact@cleanrauto.fr'&&m.subject.startsWith('[TEST - AUCUN RENDEZ-VOUS]')));
+  } finally {process.env=old}
+});
