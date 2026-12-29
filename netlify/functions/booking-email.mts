@@ -1,5 +1,7 @@
 import {categories,treatments,frequencies} from '../../src/fleet.js';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
+import nodemailer from 'nodemailer';
+import type { SendMailOptions } from 'nodemailer';
 import { FORMULAS, VEHICLE_OPTIONS } from '../../src/data/packages';
 import { ADDONS } from '../../src/data/addons';
 import { BOOKING_TIME_SLOTS, isValidBookingDate, normalizeAddonIds } from '../../src/utils/bookingRules';
@@ -116,7 +118,14 @@ export function renderEmails(booking: ReturnType<typeof prepareBooking>, referen
 }
 
 const json = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-export default async function handler(request: Request) {
+export function makeHandler(sendOvh = createOvhSender, previewTestOnly = false) {
+return async function handler(request: Request) {
+  if (previewTestOnly) {
+    const expected = process.env.OVH_TEST_TOKEN || '';
+    const supplied = request.headers.get('x-cleanr-test-token') || '';
+    const expectedBytes = Buffer.from(expected), suppliedBytes = Buffer.from(supplied);
+    if (!expected || expectedBytes.length !== suppliedBytes.length || !timingSafeEqual(expectedBytes, suppliedBytes)) return json(403, {error:'Aperçu réservé aux tests internes.'});
+  }
   if (request.method !== 'POST') return json(405, { error: 'Méthode non autorisée.' });
   if (request.headers.get('origin') !== new URL(request.url).origin) return json(403, { error: 'Origine non autorisée.' });
   if (!request.headers.get('content-type')?.includes('application/json')) return json(415, { error: 'Format non pris en charge.' });
@@ -128,15 +137,31 @@ export default async function handler(request: Request) {
     if (input.website) return json(400, { error: 'Demande non valide.' });
     booking = prepareBooking(input);
   } catch { return json(400, { error: 'Vérifiez les informations renseignées.' }); }
+  if (previewTestOnly && (booking.email.toLowerCase() !== business.email || !booking.name.toUpperCase().startsWith('TEST TECHNIQUE'))) return json(403, {error:'Seules les demandes fictives internes sont autorisées.'});
+  const provider = previewTestOnly ? 'ovh' : (process.env.BOOKING_EMAIL_PROVIDER || 'brevo');
   const apiKey = process.env.BREVO_API_KEY;
   const senderEmail = process.env.BOOKING_SENDER_EMAIL;
   const ownerEmail = business.email;
-  if (!apiKey || !senderEmail || !ownerEmail || !emailPattern.test(senderEmail) || !emailPattern.test(ownerEmail)) return json(503, { error: 'L’envoi en ligne est momentanément indisponible. Contactez-nous par WhatsApp ou téléphone.' });
+  const unavailable = () => json(503, { error: 'L’envoi en ligne est momentanément indisponible. Contactez-nous par WhatsApp ou téléphone.' });
+  if (!['brevo', 'ovh'].includes(provider)) return unavailable();
+  if (provider === 'brevo' && (!apiKey || !senderEmail || !emailPattern.test(senderEmail))) return unavailable();
+  if (provider === 'ovh' && !process.env.OVH_SMTP_PASSWORD) return unavailable();
   const reference = `CRA-${randomUUID().slice(0, 8).toUpperCase()}`;
   const templates = renderEmails(booking, reference);
+  if (previewTestOnly) {
+    templates.owner.subject = '[TEST - AUCUN RENDEZ-VOUS] ' + templates.owner.subject;
+    templates.customer.subject = '[TEST - AUCUN RENDEZ-VOUS] ' + templates.customer.subject;
+  }
+  const ovh = provider === 'ovh' ? sendOvh(process.env.OVH_SMTP_PASSWORD!) : null;
   const send = async (recipient: string, template: typeof templates.owner) => {
+    if (ovh) {
+      await ovh({ from: { name: business.name, address: business.email }, to: recipient,
+        subject: template.subject, html: template.htmlContent, text: template.textContent,
+        replyTo: { name: template.replyTo.name, address: template.replyTo.email } });
+      return;
+    }
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST', headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'api-key': apiKey!, 'Content-Type': 'application/json' },
       body: JSON.stringify({ sender: { name: business.name, email: senderEmail }, to: [{ email: recipient }], ...template, tags: ['fleet' in booking ? 'cleanrauto-flotte' : 'cleanrauto-booking'] }),
       signal: AbortSignal.timeout(12000),
     });
@@ -145,9 +170,9 @@ export default async function handler(request: Request) {
   // This dedicated list is the client directory, not a marketing subscription.
   // updateEnabled upserts by email and preserves existing opt-outs.
   try {
-    if (!('fleet' in booking)) {
+    if (provider === 'brevo' && !('fleet' in booking)) {
     const contact = await fetch('https://api.brevo.com/v3/contacts', {
-      method: 'POST', headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'api-key': apiKey!, 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: booking.email.toLowerCase(), updateEnabled: true, listIds: [5],
         attributes: { NOM: booking.lastName || booking.name,
           ...(booking.firstName ? { PRENOM: booking.firstName } : {}), VEHICULE: booking.vehicle, VILLE: booking.city, TELEPHONE: booking.phone } }),
@@ -161,7 +186,25 @@ export default async function handler(request: Request) {
   // The owner has received the request: a failed confirmation must not invite a duplicate submission.
   try { await send(booking.email, templates.customer); return json(200, { ok: true, reference, confirmationSent: true }); }
   catch { return json(200, { ok: true, reference, confirmationSent: false }); }
+};
 }
+
+function createOvhSender(password: string): (message: SendMailOptions) => Promise<void> {
+  const transporter = nodemailer.createTransport({
+    host: 'ssl0.ovh.net', port: 465, secure: true,
+    auth: { user: business.email, pass: password },
+    connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 8000,
+    tls: { minVersion: 'TLSv1.2' },
+    disableFileAccess: true, disableUrlAccess: true,
+  });
+  return async message => {
+    const result = await transporter.sendMail(message);
+    if (!result.accepted?.length || result.rejected?.length) throw new Error('mail_failed');
+  };
+}
+
+// DO NOT MERGE THIS TEST-ONLY EXPORT INTO PRODUCTION.
+export default makeHandler(createOvhSender, true);
 
 export const config = { rateLimit: { windowLimit: 3, windowSize: 180, aggregateBy: ['ip', 'domain'] } };
 

@@ -1,4 +1,2 @@
 User-agent: *
-Allow: /
-
-Sitemap: https://cleanrauto.fr/sitemap.xml
+Disallow: /
