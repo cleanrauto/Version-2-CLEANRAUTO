@@ -10,7 +10,11 @@ for(const [file,page] of extra){
   const desc=html.match(/<div class="intro">.*?<p>(.*?)<\/p>/s)?.[1];
   if(!title||!desc)throw Error('Missing metadata '+page);
   const text=title+(page==='/professionnels/'?' à Orange':'')+' | Clean’R Auto';
-  const content=template.replace('https://cleanrauto.fr/contact/', 'https://cleanrauto.fr'+page)
+  const url='https://cleanrauto.fr'+page;
+  const service={'@context':'https://schema.org','@type':'Service','@id':url+'#service',url,
+    name:title,description:desc,provider:{'@id':'https://cleanrauto.fr/#business'},
+    ...(page.startsWith('/lavage-auto-') ? {areaServed:{'@type':'City',name:title.replace(/^Lavage auto à /,'')}} : {})};
+  const content=template.replace('</head>', '<script type="application/ld+json">'+JSON.stringify(service)+'</script></head>').replace('https://cleanrauto.fr/contact/', 'https://cleanrauto.fr'+page)
     .replace(/<title>.*?<\/title>/,'<title>'+text+'</title>')
     .replace(/(<meta (?:name|property)="(?:og:title|twitter:title)" content=")[^"]*"/g,'$1'+text+'"')
     .replace(/(<meta (?:name|property)="(?:description|og:description|twitter:description)" content=")[^"]*"/g,'$1'+desc+'"')

@@ -58,6 +58,7 @@ export function Fleet(){
      const response=await fetch('/.netlify/functions/booking-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
      const data=await response.json()
      if(!response.ok||!data.ok)throw Error(data.error||'Demande non confirmée. Contactez-nous au 06 17 20 05 16.')
+
      done(data.reference+(data.confirmationSent?' · Une copie vous a été envoyée.':' · Votre demande est enregistrée malgré l’absence de copie par e-mail.'))
      window.scrollTo(0,0)
    }catch(err){warn(err instanceof Error && /^(Vérifiez|Envoi|L’en|La réception|Demande)/.test(err.message)?err.message:'Envoi non confirmé. Contactez-nous au 06 17 20 05 16.')}
@@ -92,10 +93,52 @@ function Service({data}:{data:string[]}){
  {!util&&<><Select label="Votre véhicule" items={VEHICLE_OPTIONS.map(v=>v.label)} value={VEHICLE_OPTIONS[type].label} set={v=>set(VEHICLE_OPTIONS.findIndex(x=>x.label===v))}/><h2>{typeof price==='number'?(price+(id==='poils'?10:0))+' € TTC':'Sur devis'}</h2><p>{info}</p></>}
  <a className="action green-gradient-bg" href={util?href('flotte'):'/reservation/?formule='+formula?.id+'&vehicule='+VEHICLE_OPTIONS[type].id+(id==='poils'?'&option=dog-hair':'')}>{util?'Préparer mon devis':'Voir la réservation'} <ArrowRight size={16}/></a></aside></div></>
 }
+const advice:Record<string,string[]>={
+  "orange": [
+    "Où stationner pendant le nettoyage ?",
+    "Dans le centre d’Orange, indiquez si le véhicule se trouve dans une cour, un garage ou un parking privé. Pour un parking couvert, précisez la hauteur et le dégagement disponible pour ouvrir les portes. Sur un site professionnel, faites confirmer l’accès par le responsable."
+  ],
+  "piolenc": [
+    "Comment réserver pour deux voitures à Piolenc ?",
+    "Cochez la case du deuxième véhicule sur la page de réservation. Vous pouvez choisir un intérieur pour la citadine et une formule complète pour le SUV. Si une voiture doit repartir plus tôt, précisez laquelle doit passer en premier."
+  ],
+  "courthezon": [
+    "Comment organiser le passage au domaine ?",
+    "À Courthézon, l’accueil des visiteurs et le hangar peuvent avoir deux entrées différentes. Transmettez le point de rendez-vous côté stationnement. Si un véhicule sert aussi aux livraisons, indiquez son heure de départ et si le coffre sera libéré."
+  ],
+  "camaret": [
+    "Cabine seule ou fourgon complet ?",
+    "Pour un retour de chantier à Camaret-sur-Aigues, indiquez le nombre de places et le type de plancher. Une photo du marchepied et des sièges permet de distinguer poussière, terre et traces de matériaux. Si l’outillage reste à bord, demandez la cabine seule."
+  ],
+  "serignan": [
+    "Où trouve-t-on les poils les plus difficiles à retirer ?",
+    "Après une balade autour de Sérignan-du-Comtat, soulevez le tapis de coffre et vérifiez le dossier de banquette et les côtés en feutre. Signalez les zones touchées lors de la réservation pour prévoir le temps nécessaire. Retirez la cage avant le passage."
+  ],
+  "caderousse": [
+    "Que préciser pour une intervention à Caderousse ?",
+    "Si le GPS s’arrête au début d’un chemin, donnez un repère depuis la route et précisez où stationner près du véhicule. Pour des sièges tachés, indiquez le tissu et l’origine de la tache. Prévoyez du temps de séchage avant de reprendre la route."
+  ],
+  "chateauneuf": [
+    "Comment garder un véhicule disponible au domaine ?",
+    "À Châteauneuf-du-Pape, séparez dans le devis les voitures d’accueil et les utilitaires de livraison. Précisez quel véhicule doit rester disponible pour les visites et à quelle heure les autres reviennent. Nous pourrons proposer un ordre de passage."
+  ],
+  "jonquieres": [
+    "Quand préparer les photos de votre annonce ?",
+    "Pour une vente à Jonquières, videz le coffre et les vide-poches avant le rendez-vous. Signalez les taches sur les sièges et prévoyez un délai de séchage avant les photos. Pensez à photographier le coffre et les places arrière à la lumière du jour."
+  ],
+  "bollene": [
+    "Comment chiffrer un parc en rotation à Bollène ?",
+    "Indiquez le nombre de véhicules présents simultanément au dépôt, même si le parc est plus grand. Exemple pour six utilitaires en rotation : demandez un chiffrage par lot de deux avec vos plages de retour. Les dates restent à confirmer après étude."
+  ],
+  "bagnols": [
+    "Quel déplacement prévoir depuis Orange ?",
+    "Pour un passage à Bagnols-sur-Cèze, utilisez la distance routière aller jusqu’au stationnement. À titre d’exemple, un trajet de 24 km donne 14 km facturés, soit 9,10 € pour les deux véhicules à la même adresse. L’adresse exacte détermine le montant."
+  ]
+}
 function Local({data}:{data:string[]}){
  const [,city,tip,service]=data,featured=services.find(s=>s[0]===service)!
  const [km,set]=useState('')
- return <><Intro tag="Nettoyage automobile à domicile" title="Lavage auto à" green={city} body={'À domicile ou sur votre lieu de travail à '+city+', choisissez la prestation adaptée à votre véhicule.'}/><div className="cols"><div><Photos photo={featured[4]}/></div><aside className="glass-card box"><small><MapPin/>{city}</small><h2>Préparer votre intervention</h2><p>{tip}</p><a className="item" href={href(service)}>{featured[1]} <ArrowRight size={17}/></a><label>Distance aller depuis le centre d’Orange (km)<input type="number" min="0" step="0.1" placeholder="Votre distance par la route" value={km} onChange={e=>set(e.target.value)}/></label><p>10 km offerts, puis 0,65 € par km supplémentaire. Un seul déplacement pour deux véhicules à la même adresse.</p>{km&&Number(km)>=0&&<strong>Déplacement estimé · {(Math.round(Math.max(0,+km-10)*65)/100).toFixed(2).replace('.',',')} €</strong>}<a className="action green-gradient-bg" href="/reservation/">Réserver à {city}</a></aside></div></>
+ return <><Intro tag="Nettoyage automobile à domicile" title="Lavage auto à" green={city} body={'À domicile ou sur votre lieu de travail à '+city+', choisissez la prestation adaptée à votre véhicule.'}/><div className="cols"><div><Photos photo={featured[4]}/><div className="glass-card box mt-6"><h2>{advice[data[0]][0]}</h2><p>{advice[data[0]][1]}</p><a className="item" href={service==="flotte"?"/professionnels/":"/formules/"}>{service==="flotte"?"Demander un devis flotte":"Comparer les formules"} <ArrowRight size={17}/></a></div></div><aside className="glass-card box"><small><MapPin/>{city}</small><h2>Préparer votre intervention</h2><p>{tip}</p><a className="item" href={href(service)}>{featured[1]} <ArrowRight size={17}/></a><label>Distance aller depuis le centre d’Orange (km)<input type="number" min="0" step="0.1" placeholder="Votre distance par la route" value={km} onChange={e=>set(e.target.value)}/></label><p>10 km offerts, puis 0,65 € par km supplémentaire. Un seul déplacement pour deux véhicules à la même adresse.</p>{km&&Number(km)>=0&&<strong>Déplacement estimé · {(Math.round(Math.max(0,+km-10)*65)/100).toFixed(2).replace('.',',')} €</strong>}<a className="action green-gradient-bg" href="/reservation/">Réserver à {city}</a></aside></div></>
 }
 
 export function ServicePage({page}:{page:string}){
