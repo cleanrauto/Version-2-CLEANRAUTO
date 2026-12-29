@@ -1,3 +1,4 @@
+import {audienceEvent} from './utils/analytics'
 import {routes} from './routes'
 import img0 from './assets/images/hyundai-i30-apres.webp'
 import img1 from './assets/images/hyundai-i30-avant.webp'
@@ -58,7 +59,7 @@ export function Fleet(){
      const response=await fetch('/.netlify/functions/booking-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
      const data=await response.json()
      if(!response.ok||!data.ok)throw Error(data.error||'Demande non confirmée. Contactez-nous au 06 17 20 05 16.')
-
+     if(!/^TEST\b/i.test(String(payload.fullName).trim())) audienceEvent('generate_lead')
      done(data.reference+(data.confirmationSent?' · Une copie vous a été envoyée.':' · Votre demande est enregistrée malgré l’absence de copie par e-mail.'))
      window.scrollTo(0,0)
    }catch(err){warn(err instanceof Error && /^(Vérifiez|Envoi|L’en|La réception|Demande)/.test(err.message)?err.message:'Envoi non confirmé. Contactez-nous au 06 17 20 05 16.')}
