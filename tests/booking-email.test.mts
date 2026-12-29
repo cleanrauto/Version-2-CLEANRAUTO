@@ -16,7 +16,7 @@ const req = (body = sample, origin = 'https://cleanrauto.fr') => new Request('ht
 
 test('server calculates prices and escapes customer HTML', () => {
   const booking = prepareBooking({ ...sample, fullName: '<script>alert(1)</script>', total: '0€' });
-  assert.equal(booking.total, '110,50 €');
+  assert.equal(booking.total, '115,50 €');
   const mail = renderEmails(booking, 'CRA-TEST').customer;
   assert.ok(mail.htmlContent.includes('&lt;script&gt;'));
   assert.ok(!mail.htmlContent.includes('<script>'));
@@ -88,7 +88,7 @@ test('exterior options replace each other in either order and never charge twice
   assert.throws(() => prepareBooking({ ...sample, selectedAddonIds: [essential, premium] }));
   assert.throws(() => prepareBooking({ ...sample, selectedAddonIds: ['sand', 'sand'] }));
   const booking = prepareBooking({ ...sample, selectedAddonIds: toggleAddonId([essential], premium) });
-  assert.equal(booking.total, '135,50 €');
+  assert.equal(booking.total, '145,50 €');
 });
 
 test('displayed and submitted time slots match, including older open forms', () => {
@@ -106,20 +106,20 @@ test('Deux voitures indépendantes, un trajet et deux récapitulatifs', () => {
   const secondVehicle = {vehicleType:'suv',formulaId:'int-confort',selectedAddonIds:['dog-hair'],model:'T-Roc <demo>'};
   const input={...sample,selectedAddonIds:[],secondVehicle};
   const booking=prepareBooking(input);
-  assert.equal(booking.total,'194,50 €');
+  assert.equal(booking.total,'214,50 €');
   assert.equal(booking.rows.filter(([k])=>k==='Déplacement estimé').length,1);
   for(const mail of Object.values(renderEmails(booking,'DUO'))){
     assert.ok(mail.htmlContent.includes('T-Roc &lt;demo&gt;'));
-    assert.ok(mail.textContent.includes('194,50 €'));
+    assert.ok(mail.textContent.includes('214,50 €'));
   }
-  assert.equal(prepareBooking({...input,distanceKm:8}).total,'188,00 €');
+  assert.equal(prepareBooking({...input,distanceKm:8}).total,'208,00 €');
   assert.equal(prepareBooking({...input,secondVehicle:{...secondVehicle,vehicleType:'remise_a_neuf'}}).total,'Sur devis');
   assert.throws(()=>prepareBooking({...input,secondVehicle:{...secondVehicle,formulaId:'unknown'}}));
   assert.throws(()=>prepareBooking({...input,secondVehicle:{...secondVehicle,selectedAddonIds:['sand','sand']}}));
 });
 
 test('Devis professionnel avec deux groupes et une fréquence', async()=>{
- const payload={kind:'fleet',fullName:'Test',email:'client@example.com',phone:'0612345678',company:'Test <Flotte>',city:'Orange',freq:'Mensuel',note:'Rotation',rows:[{n:'5',cat:'Citadine',model:'Clio',service:'Intérieur'},{n:'2',cat:'Fourgon',model:'Master',service:'Extérieur'}]}
+ const payload={kind:'fleet',fullName:'Test',email:'client@example.com',phone:'0612345678',company:'Test <Flotte>',city:'Orange',freq:'Mensuel',note:'Rotation',rows:[{n:'5',cat:'Citadine',model:'Clio',service:'Intérieur'},{n:'2',cat:'Fourgon',model:'Master',service:'Intérieur et extérieur'}]}
  const booking=prepareBooking(payload)
  for(const mail of Object.values(renderEmails(booking,'FLOTTE'))){
   assert.match(mail.htmlContent,/Test &lt;Flotte&gt;/)
@@ -216,9 +216,11 @@ test('16 approved utility rates are identical on the website and server', async 
 });
 test('cargo surcharge depends on each vehicle independently, not available on exterior or car', async () => {
   const { CARGO_ADDON_ID, getBookingAddons } = await import('../src/data/addons.ts');
+  const {FORMULAS}=await import('../src/data/packages.ts');
   for(const category of ['interieur','pack_integral'] as const) {
-    assert.equal(getBookingAddons('utilitaire_cat1',category).find(a=>a.id===CARGO_ADDON_ID)?.price,20);
-    assert.equal(getBookingAddons('utilitaire_cat2',category).find(a=>a.id===CARGO_ADDON_ID)?.price,30);
+    const formula=FORMULAS.find(f=>f.category===category)!;
+    assert.equal(getBookingAddons('utilitaire_cat1',formula).find(a=>a.id===CARGO_ADDON_ID)?.price,20);
+    assert.equal(getBookingAddons('utilitaire_cat2',formula).find(a=>a.id===CARGO_ADDON_ID)?.price,30);
   }
   const input={...sample,formulaId:'pack-essentiel',vehicleType:'utilitaire_cat1',selectedAddonIds:[CARGO_ADDON_ID],secondVehicle:{vehicleType:'utilitaire_cat2',formulaId:'pack-prestige',selectedAddonIds:[CARGO_ADDON_ID],model:'Master'},distanceKm:20};
   assert.equal(prepareBooking(input).total,'384,50 €');
@@ -230,12 +232,12 @@ test('cargo surcharge depends on each vehicle independently, not available on ex
   assert.throws(()=>prepareBooking({...input,selectedAddonIds:['ext-premium-option']}));
   assert.throws(()=>prepareBooking({...input,secondVehicle:{...input.secondVehicle,formulaId:'ext-premium'}}));
 });
-test('car price matrix remains unchanged for all existing formulas', async () => {
+test('all car formula prices use approved matrices', async () => {
  const { FORMULAS } = await import('../src/data/packages.ts');
  const expected:Record<string,[number,number,number]>={
-  'int-essentiel':[44,54,64], 'int-confort':[64,74,84], 'int-prestige':[94,104,114],
-  'ext-essentiel':[34,34,49], 'ext-premium':[49,49,64],
-  'pack-essentiel':[64,74,94], 'pack-confort':[94,104,134], 'pack-prestige':[134,144,164],
+  'int-essentiel':[59,69,79], 'int-confort':[79,89,99], 'int-prestige':[99,109,119],
+  'ext-essentiel':[50,55,60], 'ext-premium':[70,75,80],
+  'pack-essentiel':[89,99,109], 'pack-confort':[119,129,149], 'pack-prestige':[139,149,169],
  };
  for(const [id,prices] of Object.entries(expected)) for(const [i,vehicleType] of (['citadine','routiere','suv'] as const).entries()){
    const formula=FORMULAS.find(f=>f.id===id)!;
@@ -246,7 +248,7 @@ test('car price matrix remains unchanged for all existing formulas', async () =>
 
 test('monthly utility offer is indicative only; fleet requests never book or calculate a price', async () => {
  const {monthlyUtilityOffer} = await import('../src/fleet.js');
- assert.deepEqual(monthlyUtilityOffer.rows.map(r=>[r.cat1,r.cat2]), [[75,85],[65,75],[99.5,119]]);
+ assert.deepEqual(monthlyUtilityOffer.rows.map(r=>[r.cat1,r.cat2]), [[75,85],[99.5,119]]);
  assert.match(monthlyUtilityOffer.condition,/2 véhicules au même endroit/);
  assert.match(monthlyUtilityOffer.terms,/devis/);
  const sampleFleet={kind:'fleet',fullName:'TEST DÉMONSTRATION',email:'client@example.com',phone:'0612345678',company:'Test',city:'Orange',freq:'Mensuel',note:'',rows:[{n:'2',cat:'Utilitaire compact',model:'Kangoo',service:'Intérieur et extérieur'},{n:'3',cat:'Fourgon',model:'Master',service:'Intérieur et extérieur'}]};
@@ -254,4 +256,93 @@ test('monthly utility offer is indicative only; fleet requests never book or cal
  assert.equal(booking.total,'Sur devis');
  assert.ok('fleet' in booking && booking.fleet);
  assert.match(renderEmails(booking,'FLOTTE-TEST').customer.htmlContent,/Aucun rendez-vous/);
+});
+
+test('monthly company car offer stays quote-only', async () => {
+ const {monthlyCompanyOffer} = await import('../src/fleet.js');
+ assert.deepEqual(monthlyCompanyOffer.rows.map(r=>r.price), [70,80,90]);
+ assert.match(monthlyCompanyOffer.condition,/deux véhicules sur un même site/);
+ assert.match(monthlyCompanyOffer.terms,/hors remise en état exceptionnelle/);
+ const sampleFleet={kind:'fleet',fullName:'TEST DÉMONSTRATION',email:'client@example.com',phone:'0612345678',company:'Test',city:'Orange',freq:'Mensuel',note:'',rows:[{n:'2',cat:'Citadine',model:'Clio',service:'Intérieur'},{n:'2',cat:'SUV / break',model:'SUV',service:'Intérieur'}]};
+ const booking=prepareBooking(sampleFleet);
+ assert.equal(booking.total,'Sur devis');
+ assert.ok('fleet' in booking && booking.fleet);
+ assert.match(renderEmails(booking,'FLOTTE-TEST').customer.htmlContent,/Aucun rendez-vous/);
+});
+
+test('car interior duration estimates depend on gabarit', async()=>{
+ const {FORMULAS,getFormulaDuration}=await import('../src/data/packages.ts');
+ const expected=[['1h30','1h45','2h'],['1h45','2h','2h15'],['1h45 – 2h','2h – 2h20','2h30 – 2h45']];
+ for(const [i,id] of ['int-essentiel','int-confort','int-prestige'].entries()) for(const [j,gabarit] of (['citadine','routiere','suv'] as const).entries()){
+   const f=FORMULAS.find(f=>f.id===id)!;
+   assert.equal(getFormulaDuration(f,gabarit),'Env. '+expected[i][j]);
+ }
+});
+
+
+test('car exterior duration estimates are consistent across gabarits', async()=>{
+ const {FORMULAS,getFormulaDuration}=await import('../src/data/packages.ts');
+ for(const [id,duration] of [['ext-essentiel','1h'],['ext-premium','1h30 max.']]) for(const gabarit of ['citadine','routiere','suv'] as const){
+  const formula=FORMULAS.find(f=>f.id===id)!;
+  assert.equal(getFormulaDuration(formula,gabarit),duration);
+ }
+});
+
+
+test('professional exterior-only requests are rejected for every frequency and vehicle category, private booking remains available', async()=>{
+ const {treatments,frequencies,categories}=await import('../src/fleet.js');
+ assert.ok(!treatments.includes('Extérieur'));
+ assert.ok(treatments.includes('Intérieur'));
+ assert.ok(treatments.includes('Intérieur et extérieur'));
+ const input={kind:'fleet',fullName:'TEST DÉMONSTRATION',email:'client@example.com',phone:'0612345678',company:'Test',city:'Orange',note:''};
+ for(const freq of [...frequencies,''])for(const cat of categories){
+  const row={n:'2',cat,model:'Test',service:'Extérieur'};
+  assert.throws(()=>prepareBooking({...input,freq,rows:[row]}));
+  if(freq){
+   assert.equal(prepareBooking({...input,freq,rows:[{...row,service:'Intérieur'}]}).total,'Sur devis');
+   assert.equal(prepareBooking({...input,freq,rows:[{...row,service:'Intérieur et extérieur'}]}).total,'Sur devis');
+  }
+ }
+ for(const [vehicleType,essential,premium] of [['citadine',50,70],['routiere',55,75],['suv',60,80],['utilitaire_cat1',65,93],['utilitaire_cat2',82,112]]){
+  assert.equal(prepareBooking({...sample,formulaId:'ext-essentiel',vehicleType,selectedAddonIds:[],distanceKm:5}).total,essential+',00 €');
+  assert.equal(prepareBooking({...sample,formulaId:'ext-premium',vehicleType,selectedAddonIds:[],distanceKm:5}).total,premium+',00 €');
+ }
+});
+
+
+test('all 18 car exterior add-on combinations agree with server prices; equivalent packages cannot be bypassed', async()=>{
+ const {FORMULAS}=await import('../src/data/packages.ts');
+ const {getBookingAddons}=await import('../src/data/addons.ts');
+ const essential='ext-essentiel-option',premium='ext-premium-option';
+ for(const vehicleType of ['citadine','routiere','suv'] as const) for(const formulaId of ['int-essentiel','int-confort','int-prestige']){
+  const formula=FORMULAS.find(f=>f.id===formulaId)!;
+  for(const option of [essential,premium]){
+   const expected=option===essential?30:(vehicleType==='suv'?50:40);
+   assert.equal(getBookingAddons(vehicleType,formula).find(a=>a.id===option)?.price,expected);
+   const booking=prepareBooking({...sample,formulaId,vehicleType,selectedAddonIds:[option],distanceKm:5});
+   assert.equal(booking.total,Number(formula.prices[vehicleType])+expected+',00 €');
+   if((formulaId==='int-essentiel'&&option===essential)||(formulaId!=='int-essentiel'&&option===premium)){
+    const pack=FORMULAS.find(f=>f.id===formulaId.replace('int-','pack-'))!;
+    assert.equal(Number(formula.prices[vehicleType])+expected,pack.prices[vehicleType]);
+   }
+  }
+  assert.throws(()=>prepareBooking({...sample,formulaId,vehicleType,selectedAddonIds:[essential,premium]}));
+ }
+ for(const vehicleType of ['utilitaire_cat1','utilitaire_cat2','utilitaire_sportive','remise_a_neuf','citadine','routiere','suv'] as const) for(const formula of FORMULAS){
+  if(['citadine','routiere','suv'].includes(vehicleType)&&formula.category==='interieur')continue;
+  for(const option of [essential,premium])assert.throws(()=>prepareBooking({...sample,formulaId:formula.id,vehicleType,selectedAddonIds:[option]}));
+ }
+ const duo=prepareBooking({...sample,formulaId:'int-essentiel',vehicleType:'citadine',selectedAddonIds:[essential],distanceKm:5,secondVehicle:{vehicleType:'suv',formulaId:'int-prestige',selectedAddonIds:[premium],model:'SUV'}});
+ assert.equal(duo.total,'258,00 €');
+});
+test('car packs show exact time and savings against like-for-like standalone prices', async()=>{
+ const {FORMULAS,getFormulaDuration,getPackSavings}=await import('../src/data/packages.ts');
+ const times=[['2h','2h15','2h30'],['2h45','3h','3h15'],['3h','3h20','3h45']];
+ const savings=[[20,25,30],[30,35,30],[30,35,30]];
+ for(const [i,id] of ['pack-essentiel','pack-confort','pack-prestige'].entries()) for(const [j,gabarit] of (['citadine','routiere','suv'] as const).entries()){
+  const formula=FORMULAS.find(f=>f.id===id)!;
+  assert.equal(getFormulaDuration(formula,gabarit),'Env. '+times[i][j]);
+  assert.equal(getPackSavings(formula,gabarit),savings[i][j]);
+  assert.equal(getPackSavings(formula,'utilitaire_cat1'),null);
+ }
 });

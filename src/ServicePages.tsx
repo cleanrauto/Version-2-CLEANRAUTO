@@ -35,7 +35,7 @@ export const cities=[
 ['bagnols','Bagnols-sur-Cèze','Pour deux utilitaires au même endroit, un seul trajet est compté. Pour un parc plus important, demandez un devis par catégorie.','flotte']]
 export const all=[...services,...cities]
 export const href=(id:string)=>'/'+routes[id as keyof typeof routes]+'/'
-import {categories,treatments,frequencies,monthlyUtilityOffer} from './fleet'
+import {categories,treatments,frequencies,monthlyUtilityOffer,monthlyCompanyOffer} from './fleet'
 const names=['Mercedes Sprinter','Renault Master','Hyundai i30','Porsche Cayenne','Porsche Cayenne']
 const images=['utilitaire-interieur','utilitaire-renault','hyundai-i30','porsche-cayenne','porsche-exterieur']
 function Photos({photo}:{photo:string}){
@@ -60,14 +60,32 @@ function MonthlyUtilityOffer({onSelect}:{onSelect?:()=>void}){
   <a className="action green-gradient-bg" href={onSelect?'#devis-flotte':href('flotte')+'?offre=entretien-mensuel#devis-flotte'} onClick={onSelect}>Demander mon devis mensuel <ArrowRight size={16}/></a>
  </section>
 }
+function MonthlyCompanyOffer({onSelect}:{onSelect:()=>void}){
+ return <section className="glass-card box my-6 border border-[#25D366]/30" aria-labelledby="monthly-company-offer-title">
+  <small>Offre professionnels · entretien régulier</small>
+  <h2 id="monthly-company-offer-title">{monthlyCompanyOffer.title}</h2>
+  <p>{monthlyCompanyOffer.condition}</p>
+  <div className="overflow-x-auto"><table className="w-full text-sm text-left">
+   <thead><tr><th className="p-3" scope="col">Catégorie</th><th className="p-3" scope="col">Prix par véhicule et par passage</th></tr></thead>
+   <tbody>{monthlyCompanyOffer.rows.map(r=><tr key={r.label} className="border-t border-white/10"><th scope="row" className="p-3">{r.label}</th><td className="p-3 font-semibold text-[#25D366]">{r.price} €</td></tr>)}</tbody>
+  </table></div>
+  <p>{monthlyCompanyOffer.terms}</p>
+  <a className="action green-gradient-bg" href="#devis-flotte" onClick={onSelect}>Demander mon devis mensuel <ArrowRight size={16}/></a>
+ </section>
+}
 export function Fleet(){
  const [rows,update]=useState([group(1)]),[freq,f]=useState(frequencies[0]),[city,c]=useState(''),[review,show]=useState(false),[note,setNote]=useState(''),[company,setCompany]=useState('')
  const [busy,lock]=useState(false),[error,warn]=useState(''),[sent,done]=useState('')
- function selectMonthlyOffer(){
-  f('Mensuel');show(false)
-  update(existing=>existing.length===1&&existing[0].n==='1'&&!existing[0].model&&existing[0].cat===categories[3]?existing.map(r=>({...r,n:'2'})):existing)
+ function changeFrequency(value:string){
+  f(value);show(false)
  }
- useEffect(()=>{if(new URLSearchParams(window.location.search).get('offre')==='entretien-mensuel')selectMonthlyOffer()},[])
+ function selectMonthlyOffer(kind:'utility'|'company'='utility'){
+  changeFrequency('Mensuel')
+  const targetCategory=kind==='company'?categories[0]:categories[3]
+  // Preselect the minimum quantity and relevant vehicle type only on an otherwise empty first group.
+  update(existing=>existing.length===1&&['1','2'].includes(existing[0].n)&&!existing[0].model&&[categories[0],categories[3]].includes(existing[0].cat)&&existing[0].service===treatments[0]?existing.map(r=>({...r,n:'2',cat:targetCategory})):existing)
+ }
+ useEffect(()=>{const offer=new URLSearchParams(window.location.search).get('offre');if(offer==='entretien-mensuel')selectMonthlyOffer('utility');else if(offer==='societe-mensuel')selectMonthlyOffer('company')},[])
 
  async function submit(e:React.FormEvent<HTMLFormElement>){
    e.preventDefault()
@@ -89,16 +107,18 @@ export function Fleet(){
  if(sent)return <div role="status"><Intro tag="Devis de flotte" title="Votre demande est" green="bien reçue" body={sent}/><p className="text-center">Nous vous recontacterons pour préciser les modalités. Aucun rendez-vous n’est encore fixé.</p></div>
  const total=rows.reduce((s,r)=>s+Number(r.n),0)
  return <><Intro tag="Espace professionnels" title="Entretien de" green="flotte automobile" body={services[0][3]}/>
- <MonthlyUtilityOffer onSelect={selectMonthlyOffer}/>
+ <MonthlyCompanyOffer onSelect={()=>selectMonthlyOffer('company')}/>
+ <MonthlyUtilityOffer onSelect={()=>selectMonthlyOffer('utility')}/>
  <div className="cols"><form id="devis-flotte" className="glass-card box scroll-mt-24" onSubmit={submit} onChange={()=>{show(false);warn('')}}><input hidden name="website" autoComplete="off"/><fieldset className="formBody" disabled={busy}>
  <small><Truck/> 1. Composition de votre flotte</small>
- {rows.map((r,i)=>{const change=(key:string,value:string)=>update(rows.map(a=>a.key===r.key?{...a,[key]:value,...(key==='cat'&&a.service===treatments[3]&&![categories[3],categories[4]].includes(value)?{service:treatments[0]}:{})}:a));return <fieldset key={r.key}><div className="bar"><strong>Groupe {i+1}</strong>{rows.length>1&&<button type="button" aria-label={'Retirer le groupe '+(i+1)} onClick={()=>{update(rows.filter(a=>a.key!==r.key));show(false)}}><Trash2 size={17}/> Retirer</button>}</div>
+ {rows.map((r,i)=>{const change=(key:string,value:string)=>update(rows.map(a=>a.key===r.key?{...a,[key]:value,...(key==='cat'&&a.service===treatments[2]&&![categories[3],categories[4]].includes(value)?{service:treatments[0]}:{})}:a));return <fieldset key={r.key}><div className="bar"><strong>Groupe {i+1}</strong>{rows.length>1&&<button type="button" aria-label={'Retirer le groupe '+(i+1)} onClick={()=>{update(rows.filter(a=>a.key!==r.key));show(false)}}><Trash2 size={17}/> Retirer</button>}</div>
  <div className="fields"><label>Nombre de véhicules<input type="number" inputMode="numeric" min="1" max="9999" required value={r.n} onChange={e=>change('n',e.target.value)}/></label>
  <Select label="Catégorie" items={categories} value={r.cat} set={v=>change('cat',v)} display={fleetCategoryLabel}/><label>Modèles <input maxLength={90} placeholder="Ex. Ford Transit Connect" value={r.model} onChange={e=>change('model',e.target.value)}/></label>
- <Select label="Prestation souhaitée" items={r.cat===categories[3]||r.cat===categories[4]?treatments:treatments.filter((_,k)=>k!==3||r.service===treatments[3])} value={r.service} set={v=>change('service',v)}/></div></fieldset>})}
+ <Select label="Prestation souhaitée" items={treatments.filter(t=>t!==treatments[2]||r.cat===categories[3]||r.cat===categories[4]||r.service===treatments[2])} value={r.service} set={v=>change('service',v)}/></div></fieldset>})}
  <button disabled={rows.length>=20} type="button" className="more" onClick={()=>{update([...rows,group(rows[rows.length-1].key+1)]);show(false)}}><Plus size={18}/>Ajouter une catégorie de véhicules</button>
  <small><CalendarDays/> 2. Organisation des passages</small>
- <div className="fields"><Select label="Fréquence" items={frequencies} value={freq} set={f}/><label>Commune d’intervention<input required maxLength={120} placeholder="Ex. Orange" value={city} onChange={e=>c(e.target.value)}/></label></div>
+ <div className="fields"><Select label="Fréquence" items={frequencies} value={freq} set={changeFrequency}/><label>Commune d’intervention<input required maxLength={120} placeholder="Ex. Orange" value={city} onChange={e=>c(e.target.value)}/></label></div>
+ <p className="hint">Pour les demandes professionnelles : nettoyage intérieur ou intégral.</p>
  <label>Contraintes et précisions<textarea maxLength={1000} placeholder="Plusieurs sites, horaires de rotation, état des véhicules, date souhaitée…" value={note} onChange={e=>setNote(e.target.value)}/></label>
  <small><Building2/> 3. Vos coordonnées</small><div className="fields"><label>Société<input required maxLength={120} placeholder="Nom de l’entreprise" value={company} onChange={e=>setCompany(e.target.value)}/></label><label>Contact<input name="contact" required maxLength={120} placeholder="Prénom et nom"/></label><label>Téléphone<input type="tel" name="phone" required maxLength={30} minLength={8} placeholder="06 …"/></label><label>E-mail professionnel<input type="email" name="email" required maxLength={254} placeholder="contact@entreprise.fr"/></label></div>
  {!review&&<button className="action green-gradient-bg">Vérifier ma demande <ArrowRight size={17}/></button>}<p className="hint">Demande de devis sans engagement. Vos coordonnées servent à traiter votre demande.</p>
@@ -115,7 +135,7 @@ function Service({data}:{data:string[]}){
  return <><Intro tag={tag} title={title} green="à Orange" body={body}/><div className="cols"><div><Photos photo={photo}/></div><aside className="box glass-card"><small>{util?'Passage ponctuel ou flotte':'Notre recommandation'}</small><h2>{util?'Préparer votre intervention':plan}</h2>{[a,b,c].map(x=><div className="item" key={x}><Check size={17}/>{x}</div>)}
  {!util&&<><Select label="Votre véhicule" items={VEHICLE_OPTIONS.map(v=>v.label)} value={VEHICLE_OPTIONS[type].label} set={v=>set(VEHICLE_OPTIONS.findIndex(x=>x.label===v))}/><h2>{typeof price==='number'?(price+(id==='poils'?10:0))+' € TTC':'Sur devis'}</h2><p>{info}</p></>}
  <a className="action green-gradient-bg" href={util?href('flotte'):'/reservation/?formule='+formula?.id+'&vehicule='+VEHICLE_OPTIONS[type].id+(id==='poils'?'&option=dog-hair':'')}>{util?'Demander un devis flotte':'Voir la réservation'} <ArrowRight size={16}/></a></aside></div>
- {util&&<section className="glass-card box mt-6"><h2>Tarifs utilitaires · passage ponctuel</h2><p>{UTILITY_CARGO_INCLUDED}</p><p>{UTILITY_CARGO_EXTRA}</p><div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr><th className="p-3">Formule</th><th className="p-3">Catégorie 1 · Kangoo, Partner, Berlingo, Caddy</th><th className="p-3">Catégorie 2 · Trafic, Sprinter, Transporter, Master, Ducato, Boxer…</th></tr></thead><tbody>{FORMULAS.map(f=><tr key={f.id} className="border-t border-white/10"><th className="p-3">{f.name}</th>{(['utilitaire_cat1','utilitaire_cat2'] as const).map(v=><td key={v} className="p-3"><a className="text-[#25D366] underline" href={'/reservation/?formule='+f.id+'&vehicule='+v}>{f.prices[v]} €</a></td>)}</tr>)}</tbody></table></div><p>Autres utilitaires (poids lourds) et sportives : sur devis. Frais de déplacement selon l’adresse. Pour plusieurs véhicules ou des passages réguliers, demandez un devis personnalisé.</p></section>}
+ {util&&<section className="glass-card box mt-6"><h2>Tarifs utilitaires · réservation ponctuelle individuelle</h2><p>{UTILITY_CARGO_INCLUDED}</p><p>{UTILITY_CARGO_EXTRA}</p><div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr><th className="p-3">Formule</th><th className="p-3">Catégorie 1 · Kangoo, Partner, Berlingo, Caddy</th><th className="p-3">Catégorie 2 · Trafic, Sprinter, Transporter, Master, Ducato, Boxer…</th></tr></thead><tbody>{FORMULAS.map(f=><tr key={f.id} className="border-t border-white/10"><th className="p-3">{f.name}</th>{(['utilitaire_cat1','utilitaire_cat2'] as const).map(v=><td key={v} className="p-3"><a className="text-[#25D366] underline" href={'/reservation/?formule='+f.id+'&vehicule='+v}>{f.prices[v]} €</a></td>)}</tr>)}</tbody></table></div><p>Autres utilitaires (poids lourds) et sportives : sur devis. Frais de déplacement selon l’adresse. Pour les flottes professionnelles, demandez un devis intérieur ou intégral, ponctuel ou régulier.</p></section>}
  {util&&<MonthlyUtilityOffer/>}
  </>
 }

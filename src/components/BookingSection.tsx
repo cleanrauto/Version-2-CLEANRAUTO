@@ -113,13 +113,13 @@ export const BookingSection: React.FC<BookingSectionProps> = ({
  const [second,setSecond]=useState({vehicleType:'citadine' as VehicleType,formulaId:'int-prestige',selectedAddonIds:[] as string[],model:''});
  const plan2=FORMULAS.find(f=>f.id===second.formulaId)!;
  const base2=plan2.prices[second.vehicleType];
- const availableAddons2=getBookingAddons(second.vehicleType,plan2.category);
+ const availableAddons2=getBookingAddons(second.vehicleType,plan2);
  const extras2=availableAddons2.filter(a=>second.selectedAddonIds.includes(a.id));
  const total2=typeof base2==='number'?base2+extras2.reduce((sum,a)=>sum+a.price,0):null;
  const price2=total2===null?'Sur devis':total2+'€';
  const isDevis=typeof formulaPrice!=='number'||(duo&&total2===null);
 
-  const availableAddons = getBookingAddons(bookingState.vehicleType,currentFormula.category);
+  const availableAddons = getBookingAddons(bookingState.vehicleType,currentFormula);
   const selectedAddons = availableAddons.filter((a) => bookingState.selectedAddonIds.includes(a.id));
   const addonsTotalPrice = selectedAddons.reduce((sum, a) => sum + a.price, 0);
 
@@ -136,13 +136,13 @@ export const BookingSection: React.FC<BookingSectionProps> = ({
       const updated = prev.selectedAddonIds.filter(id=>availableAddons.some(a=>a.id===id));
       return updated.length === prev.selectedAddonIds.length ? prev : {...prev,selectedAddonIds:updated};
     });
-  }, [bookingState.vehicleType,currentFormula.category,bookingState.selectedAddonIds]);
+  }, [bookingState.vehicleType,currentFormula.id,bookingState.selectedAddonIds]);
   useEffect(() => {
     setSecond(prev => {
       const updated = prev.selectedAddonIds.filter(id=>availableAddons2.some(a=>a.id===id));
       return updated.length === prev.selectedAddonIds.length ? prev : {...prev,selectedAddonIds:updated};
     });
-  }, [second.vehicleType,plan2.category,second.selectedAddonIds]);
+  }, [second.vehicleType,plan2.id,second.selectedAddonIds]);
   const handleVehicleChange = (v: VehicleType) => {
     setBookingState((prev) => ({ ...prev, vehicleType: v }));
   };

@@ -1,4 +1,4 @@
-import { AddonOption, Category, VehicleType } from '../types';
+import { AddonOption, Formula, VehicleType } from '../types';
 
 import { isPricedUtility } from './packages';
 
@@ -23,17 +23,17 @@ export const ADDONS: AddonOption[] = [
   },
   {
     id: 'ext-essentiel-option',
-    name: 'Formule Extérieur ESSENTIEL (Option)',
+    name: 'Ajouter un extérieur Essentiel',
     tagline: 'Ajoutez le lavage extérieur rapide à votre formule intérieure',
-    price: 20,
+    price: 30,
     description: 'Prélavage mousse active, lavage manuel de la carrosserie, jantes et séchage microfibre.',
     icon: 'Sparkles',
   },
   {
     id: 'ext-premium-option',
-    name: 'Formule Extérieur PREMIUM (Option)',
+    name: 'Ajouter un extérieur Premium',
     tagline: 'Ajoutez la formule extérieure complète avec cire et décontamination',
-    price: 35,
+    price: 40,
     description: 'Comprend la décontamination ferreuse, la pose de cire express, passages de roues et dressing pneus.',
     icon: 'ShieldCheck',
   },
@@ -57,12 +57,11 @@ export const ADDONS: AddonOption[] = [
 
 
 export const CARGO_ADDON_ID = 'zone-chargement-encrassee';
-export function getBookingAddons(vehicle: VehicleType, category: Category): AddonOption[] {
-  if (!isPricedUtility(vehicle)) return ADDONS;
-  // Preserve the published car options; the dedicated utility packs must not
-  // be bypassed by lower-priced car exterior options.
-  const available = ADDONS.filter(a => a.id !== 'ext-essentiel-option' && a.id !== 'ext-premium-option');
-  if (category !== 'exterieur') available.push({
+export const isExteriorAddon=(id:string)=>id==='ext-essentiel-option'||id==='ext-premium-option';
+export function getBookingAddons(vehicle: VehicleType, formula: Formula): AddonOption[] {
+  const car = ['citadine','routiere','suv'].includes(vehicle);
+  const available = ADDONS.filter(a => !isExteriorAddon(a.id) || (car && formula.category==='interieur')).map(a => a.id==='ext-premium-option' && vehicle==='suv' ? {...a,price:50}:a);
+  if (isPricedUtility(vehicle) && formula.category !== 'exterieur') available.push({
     id: CARGO_ADDON_ID,
     name: 'Zone de chargement très encrassée',
     tagline: 'Nettoyage approfondi en complément du nettoyage courant inclus',

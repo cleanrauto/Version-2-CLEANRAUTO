@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FORMULAS, VEHICLE_OPTIONS, getFormulaDuration, isPricedUtility, UTILITY_CARGO_INCLUDED, UTILITY_CARGO_EXTRA } from '../data/packages';
+import { FORMULAS, VEHICLE_OPTIONS, getFormulaDuration, getPackSavings, isPricedUtility, UTILITY_CARGO_INCLUDED, UTILITY_CARGO_EXTRA } from '../data/packages';
 import { Category, VehicleType, Formula } from '../types';
 import { CheckCircle2, Clock, Sparkles, Car, Shield, ArrowRight, HelpCircle } from 'lucide-react';
 
@@ -150,6 +150,7 @@ export const FormulasSection: React.FC<FormulasSectionProps> = ({ onSelectFormul
         >
           {filteredFormulas.map((formula) => {
             const currentPrice = formula.prices[selectedVehicle];
+            const savings = getPackSavings(formula, selectedVehicle);
 
             return (
               <div
@@ -194,7 +195,7 @@ export const FormulasSection: React.FC<FormulasSectionProps> = ({ onSelectFormul
                       <span className="text-xs uppercase tracking-wider text-gray-300 block font-medium">
                         Tarif ({VEHICLE_OPTIONS.find((v) => v.id === selectedVehicle)?.label})
                       </span>
-                      <span className="text-xs text-[#25D366]">Intervention mobile incluse</span>
+                      <span className="text-xs text-[#25D366]">Déplacement inclus jusqu’à 10 km, puis 0,65 €/km supplémentaire</span>
                     </div>
                     <div className="text-right">
                       {typeof currentPrice === 'number' ? (
@@ -215,6 +216,8 @@ export const FormulasSection: React.FC<FormulasSectionProps> = ({ onSelectFormul
                       )}
                     </div>
                   </div>
+
+                  {savings !== null && savings > 0 && <p className="text-xs font-semibold text-[#25D366] mb-4">Économisez {savings} € par rapport aux deux prestations séparées.</p>}
 
                   {/* Bullet Points List */}
                   <div className="space-y-3 mb-8">

@@ -12,6 +12,9 @@ import { Footer } from './components/Footer';
 import { LegalModal } from './components/LegalModal';
 import { StickyMobileBar } from './components/StickyMobileBar';
 import { VehicleType, Category } from './types';
+import { FORMULAS } from './data/packages';
+
+const startingPrice=(id:string)=>FORMULAS.find(f=>f.id===id)!.prices.citadine;
 import heroInterior from './assets/images/lhd_white_interior_closeup_1785748121657.webp';
 import heroInteriorAvif from './assets/images/lhd_white_interior_closeup_1785748121657.avif';
 import { HyundaiRealisation } from './components/HyundaiRealisation';
@@ -76,7 +79,7 @@ export const InteriorSeoPage: React.FC = () => {
               {[
                 [ShieldCheck, 'Intervention mobile', 'Domicile & lieu de travail'],
                 [Award, 'Satisfaction client', 'Note Google 5.0 ★'],
-                [Clock, 'Formules adaptées', 'Dès 44 €'],
+                [Clock, 'Formules adaptées', 'Dès '+startingPrice('int-essentiel')+' €'],
               ].map(([Icon, label, value]) => (
                 <div key={String(label)} className="flex items-center gap-3 p-3.5 rounded-lg bg-black/40 border border-white/5 backdrop-blur-sm text-left">
                   <div className="p-2.5 rounded-md bg-[#25D366]/10 text-[#25D366] border border-[#25D366]/20"><Icon className="w-5 h-5" /></div>
@@ -127,7 +130,7 @@ export const InteriorSeoPage: React.FC = () => {
               </details>
               <details className="glass-card rounded-xl border border-white/10 p-5 sm:p-6">
                 <summary className="text-white font-semibold cursor-pointer">Quelle formule choisir pour ma voiture ?</summary>
-                <p className="mt-4 text-sm text-gray-300 leading-relaxed">Essentiel Intérieur, dès 44 €, convient à l’entretien régulier. Confort Intérieur, dès 64 €, apporte un soin approfondi aux tapis et moquettes. Prestige Intérieur, dès 94 €, inclut le shampouinage des sièges et un traitement antibactérien et anti-odeurs. Ces tarifs correspondent à une citadine ; sélectionnez le gabarit de votre véhicule pour consulter son prix. Les options et les éventuels frais de déplacement s’ajoutent selon votre réservation.</p>
+                <p className="mt-4 text-sm text-gray-300 leading-relaxed">Essentiel Intérieur, dès {startingPrice('int-essentiel')} €, convient à l’entretien régulier. Confort Intérieur, dès {startingPrice('int-confort')} €, apporte un soin approfondi aux tapis et moquettes. Prestige Intérieur, dès {startingPrice('int-prestige')} €, inclut le shampouinage des sièges et un traitement antibactérien et anti-odeurs. Ces tarifs correspondent à une citadine ; sélectionnez le gabarit de votre véhicule pour consulter son prix. Les options et les éventuels frais de déplacement s’ajoutent selon votre réservation.</p>
               </details>
               <details className="glass-card rounded-xl border border-white/10 p-5 sm:p-6">
                 <summary className="text-white font-semibold cursor-pointer">Comment se déroule l’intervention à domicile ?</summary>

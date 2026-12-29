@@ -44,14 +44,14 @@ export const FORMULAS: Formula[] = [
     id: 'int-essentiel',
     category: 'interieur',
     name: 'Essentiel Intérieur',
-    badge: 'À partir de 44€',
+    badge: 'À partir de 59€',
     tagline: 'Lavage d\'entretien régulier de l\'habitacle et des vitres.',
     description: 'La formule idéale pour maintenir la propreté de votre habitacle au quotidien avec un soin efficace et rapide.',
-    duration: '1h00 - 1h30',
+    duration: '1h30 – 2h',
     prices: {
-      citadine: 44,
-      routiere: 54,
-      suv: 64,
+      citadine: 59,
+      routiere: 69,
+      suv: 79,
       utilitaire_cat1: 79,
       utilitaire_cat2: 89,
       utilitaire_sportive: 'sur Devis',
@@ -67,14 +67,14 @@ export const FORMULAS: Formula[] = [
     id: 'int-confort',
     category: 'interieur',
     name: 'Confort Intérieur',
-    badge: 'À partir de 64€',
+    badge: 'À partir de 79€',
     tagline: 'Soin approfondi avec shampoing des moquettes et finitions satinées.',
     description: 'Une rénovation intermédiaire ciblée pour éliminer taches et salissures incrustées dans les moquettes et encadrements.',
-    duration: '1h30 - 2h00',
+    duration: '1h45 – 2h15',
     prices: {
-      citadine: 64,
-      routiere: 74,
-      suv: 84,
+      citadine: 79,
+      routiere: 89,
+      suv: 99,
       utilitaire_cat1: 89,
       utilitaire_cat2: 109,
       utilitaire_sportive: 'sur Devis',
@@ -93,15 +93,15 @@ export const FORMULAS: Formula[] = [
     id: 'int-prestige',
     category: 'interieur',
     name: 'Prestige Intérieur',
-    badge: 'À partir de 94€',
+    badge: 'À partir de 99€',
     tagline: 'Le soin ultime de l\'habitacle avec shampouinage des sièges et traitement antibactérien.',
     description: 'Rénovation intégrale de l\'habitacle comprenant le lavage des sièges, le dégraissage du volant et la désinfection anti-odeurs.',
-    duration: '2h30 - 3h30',
+    duration: '1h45 – 2h45',
     isPopular: true,
     prices: {
-      citadine: 94,
-      routiere: 104,
-      suv: 114,
+      citadine: 99,
+      routiere: 109,
+      suv: 119,
       utilitaire_cat1: 119,
       utilitaire_cat2: 139,
       utilitaire_sportive: 'sur Devis',
@@ -125,14 +125,14 @@ export const FORMULAS: Formula[] = [
     id: 'ext-essentiel',
     category: 'exterieur',
     name: 'Essentiel Extérieur',
-    badge: 'À partir de 34€',
+    badge: 'À partir de 50€',
     tagline: 'Lavage manuel doux de la carrosserie et nettoyage des jantes.',
     description: 'Nettoyage de carrosserie haute précision avec prélavage à la mousse active et séchage microfibre pour raviver la brillance sans micro-rayures.',
-    duration: '45min - 1h00',
+    duration: '1h',
     prices: {
-      citadine: 34,
-      routiere: 34,
-      suv: 49,
+      citadine: 50,
+      routiere: 55,
+      suv: 60,
       utilitaire_cat1: 65,
       utilitaire_cat2: 82,
       utilitaire_sportive: 'sur Devis',
@@ -150,15 +150,15 @@ export const FORMULAS: Formula[] = [
     id: 'ext-premium',
     category: 'exterieur',
     name: 'Premium Extérieur',
-    badge: 'À partir de 49€',
+    badge: 'À partir de 70€',
     tagline: 'Décontamination ferreuse, protection par cire et dressing des pneus.',
     description: 'Traitement complet de la carrosserie pour éliminer les particules métalliques, poser une cire brillante et rénover les plastiques extérieurs.',
-    duration: '1h30 - 2h00',
+    duration: '1h30 max.',
     isPopular: true,
     prices: {
-      citadine: 49,
-      routiere: 49,
-      suv: 64,
+      citadine: 70,
+      routiere: 75,
+      suv: 80,
       utilitaire_cat1: 93,
       utilitaire_cat2: 112,
       utilitaire_sportive: 'sur Devis',
@@ -182,14 +182,14 @@ export const FORMULAS: Formula[] = [
     id: 'pack-essentiel',
     category: 'pack_integral',
     name: 'Pack Intégral Essentiel',
-    badge: 'À partir de 64€',
+    badge: 'À partir de 89€',
     tagline: 'Entretien complet intérieur & extérieur au meilleur tarif.',
     description: 'L\'association parfaite des formules Essentiel Intérieur et Essentiel Extérieur pour une remise au propre globale rapide.',
-    duration: '1h45 - 2h30',
+    duration: '2h – 2h30',
     prices: {
-      citadine: 64,
-      routiere: 74,
-      suv: 94,
+      citadine: 89,
+      routiere: 99,
+      suv: 109,
       utilitaire_cat1: 129,
       utilitaire_cat2: 149,
       utilitaire_sportive: 'sur Devis',
@@ -208,11 +208,11 @@ export const FORMULAS: Formula[] = [
     badge: 'Formule Recommandée',
     tagline: 'Soin approfondi des moquettes + cire et décontamination extérieure.',
     description: 'Le choix équilibré pour un véhicule impeccable : shampoing des moquettes intérieures et protection brillante de la carrosserie.',
-    duration: '3h00 - 4h00',
+    duration: '2h45 – 3h15',
     prices: {
-      citadine: 94,
-      routiere: 104,
-      suv: 134,
+      citadine: 119,
+      routiere: 129,
+      suv: 149,
       utilitaire_cat1: 149,
       utilitaire_cat2: 169,
       utilitaire_sportive: 'sur Devis',
@@ -231,12 +231,12 @@ export const FORMULAS: Formula[] = [
     badge: 'Formule Ultime',
     tagline: 'Habitacle comme neuf (sièges & volant) + rénovation extérieure complète.',
     description: 'Le summum de l\'esthétique automobile. Votre véhicule est traité de A à Z avec les meilleures techniques et des produits professionnels.',
-    duration: '4h - 5h',
+    duration: '3h – 3h45',
     isPopular: true,
     prices: {
-      citadine: 134,
-      routiere: 144,
-      suv: 164,
+      citadine: 139,
+      routiere: 149,
+      suv: 169,
       utilitaire_cat1: 169,
       utilitaire_cat2: 199,
       utilitaire_sportive: 'sur Devis',
@@ -268,8 +268,28 @@ const UTILITY_DURATIONS: Record<string, [string,string]> = {
   'pack-prestige': ['3h30', '4h30'],
 };
 
+const CAR_DURATIONS: Record<string, [string,string,string]> = {
+  'int-essentiel': ['1h30', '1h45', '2h'],
+  'int-confort': ['1h45', '2h', '2h15'],
+  'int-prestige': ['1h45 – 2h', '2h – 2h20', '2h30 – 2h45'],
+  'pack-essentiel': ['2h', '2h15', '2h30'],
+  'pack-confort': ['2h45', '3h', '3h15'],
+  'pack-prestige': ['3h', '3h20', '3h45'],
+};
+
 export function getFormulaDuration(formula: Formula, vehicle: VehicleType): string {
   if (isPricedUtility(vehicle)) return 'Env. ' + UTILITY_DURATIONS[formula.id][vehicle === 'utilitaire_cat1' ? 0 : 1];
   if (vehicle === 'utilitaire_sportive') return 'À confirmer';
+  const carIndex = (['citadine','routiere','suv'] as VehicleType[]).indexOf(vehicle);
+  if (carIndex !== -1 && CAR_DURATIONS[formula.id]) return 'Env. ' + CAR_DURATIONS[formula.id][carIndex];
   return formula.duration;
+}
+
+// Compare like-for-like car packs with the two equivalent standalone services.
+export function getPackSavings(formula: Formula, vehicle: VehicleType): number | null {
+  if (!['citadine','routiere','suv'].includes(vehicle) || formula.category !== 'pack_integral') return null;
+  const interior = FORMULAS.find(f=>f.id===formula.id.replace('pack-','int-'))?.prices[vehicle];
+  const exterior = FORMULAS.find(f=>f.id===(formula.id==='pack-essentiel'?'ext-essentiel':'ext-premium'))?.prices[vehicle];
+  const pack = formula.prices[vehicle];
+  return typeof interior==='number' && typeof exterior==='number' && typeof pack==='number' ? interior+exterior-pack : null;
 }

@@ -17,7 +17,7 @@ function vehicleQuote(input: any) {
   const formula = FORMULAS.find(item => item.id === input.formulaId);
   const vehicle = VEHICLE_OPTIONS.find(item => item.id === input.vehicleType);
   if (!formula || !vehicle) throw new Error('invalid');
-  const availableAddons = getBookingAddons(vehicle.id, formula.category);
+  const availableAddons = getBookingAddons(vehicle.id, formula);
   if (!Array.isArray(input.selectedAddonIds) || input.selectedAddonIds.length > availableAddons.length || input.selectedAddonIds.some((id: unknown) => !availableAddons.some(item => item.id === id))) throw new Error('invalid');
   if (normalizeAddonIds(input.selectedAddonIds).length !== input.selectedAddonIds.length) throw new Error('invalid');
   const addons = availableAddons.filter(item => input.selectedAddonIds.includes(item.id));

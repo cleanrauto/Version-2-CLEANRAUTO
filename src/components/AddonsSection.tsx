@@ -1,5 +1,5 @@
 import React from 'react';
-import { ADDONS } from '../data/addons';
+import { ADDONS, isExteriorAddon } from '../data/addons';
 import { UTILITY_CARGO_INCLUDED, UTILITY_CARGO_EXTRA } from '../data/packages';
 import { ShieldCheck, Sparkles, Droplets, Disc, Eye, Cpu, Sun, Wind, Plus, Check } from 'lucide-react';
 
@@ -51,7 +51,7 @@ export const AddonsSection: React.FC<AddonsSectionProps> = ({
           </p>
         </div>
 
-        <p className="max-w-3xl mx-auto mb-8 text-center text-sm text-gray-300">{UTILITY_CARGO_INCLUDED} {UTILITY_CARGO_EXTRA} Les options extérieures ci-dessous sont réservées aux voitures ; pour un utilitaire, choisissez un Pack Intégral.</p>
+        <p className="max-w-3xl mx-auto mb-8 text-center text-sm text-gray-300">{UTILITY_CARGO_INCLUDED} {UTILITY_CARGO_EXTRA} Les options extérieures ci-dessous sont réservées aux formules intérieures des voitures ; pour un utilitaire, choisissez un Pack Intégral. Option Premium : 50 € pour un SUV & break.</p>
         {/* Addons Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
           {ADDONS.map((addon) => {
@@ -63,7 +63,7 @@ export const AddonsSection: React.FC<AddonsSectionProps> = ({
                 role="button"
                 tabIndex={0}
                 aria-pressed={isSelected}
-                aria-label={`${addon.name}, +${addon.price} euros`}
+                aria-label={`${addon.name}, ${isExteriorAddon(addon.id)?'dès ':'+'}${addon.price} euros`}
                 onKeyDown={event => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
@@ -116,7 +116,7 @@ export const AddonsSection: React.FC<AddonsSectionProps> = ({
                     Option / Supp.
                   </span>
                   <div className="text-right">
-                    <span className="font-serif-luxury text-xl font-bold text-[#25D366]">+{addon.price}€</span>
+                    <span className="font-serif-luxury text-xl font-bold text-[#25D366]">{isExteriorAddon(addon.id)?'dès ':'+'}{addon.price} €</span>
                   </div>
                 </div>
               </div>
