@@ -2,13 +2,12 @@
 
 Le formulaire appelle `/.netlify/functions/booking-email`. Les deux modèles HTML et texte sont définis dans `netlify/functions/booking-email.mts` : couleurs, textes, coordonnées, objets et récapitulatif sont personnalisables dans le dépôt.
 
-## Activation avant publication
+## Configuration
 
-1. Configurer le compte Brevo et son service d’emails transactionnels.
-2. Vérifier l’expéditeur `contact@cleanrauto.fr` et authentifier le domaine avec les enregistrements fournis par Brevo. Conserver les enregistrements de messagerie existants.
-3. Ajouter dans Netlify, pour les Functions uniquement, `BREVO_API_KEY`, `BOOKING_SENDER_EMAIL` (expéditeur vérifié). Les notifications de devis sont envoyées uniquement à `contact@cleanrauto.fr`, défini dans le code ; l’ancienne variable `BOOKING_OWNER_EMAIL` n’est plus utilisée. Aucune clé ne doit être ajoutée au dépôt ni aux variables VITE publiques.
-4. Déployer en aperçu, puis envoyer une demande de test autorisée vers les boîtes du propriétaire. Vérifier réception, récapitulatif, réponses et courrier indésirable. Les tests locaux simulent l’API et ne prouvent pas la délivrabilité.
-5. Publier après validation de ce test. Brevo assure les envois en production.
+1. Netlify : configurer `BOOKING_EMAIL_PROVIDER=ovh` en production et `OVH_SMTP_PASSWORD` comme secret réservé aux Functions. Aucun secret dans Git ni dans les variables VITE publiques.
+2. SMTP chiffré sur `ssl0.ovh.net:465`, identifiant `contact@cleanrauto.fr`. Conserver les enregistrements DNS et les paramètres de réception OVH.
+3. Les autres contextes doivent rester sans autorisation d'envoi ni mot de passe, sauf aperçu interne isolé autorisé avec jeton et destinataire de test du propriétaire. Ne jamais utiliser un aperçu pour contacter un vrai client.
+4. Si OVH n'est pas configuré, le formulaire indique une indisponibilité et propose WhatsApp ou téléphone. Aucun fournisseur de secours ni transfert à un service tiers.
 
 ## Comportement
 
@@ -16,7 +15,7 @@ Le formulaire appelle `/.netlify/functions/booking-email`. Les deux modèles HTM
 - Validation des champs, contenu échappé, champ anti-robot et limite native Netlify de 3 requêtes par IP/domaine sur 180 secondes.
 - Notification propriétaire envoyée en premier. Une erreur de ce premier envoi ne doit pas afficher une réussite.
 - Si seule la confirmation client échoue, la demande reste reçue et le client est informé sans être invité à soumettre une seconde fois.
-- L’acceptation par l’API ne garantit pas la livraison finale en boîte de réception. Consulter les journaux transactionnels Brevo pour les rejets ultérieurs.
+- L’acceptation SMTP ne garantit pas la livraison finale en boîte de réception. Contrôler les retours de livraison et la boîte OVH.
 - Aucun accusé de réception automatique ne confirme le rendez-vous.
 
 ## Vérifications
@@ -27,14 +26,8 @@ Le formulaire appelle `/.netlify/functions/booking-email`. Les deux modèles HTM
 
 `node --import tsx --test tests/booking-email.test.mts`
 
-## Fichier clients automatique
-Chaque demande POST validée enregistre un contact Brevo avant les emails. La liste « Clients site Clean’R Auto » a l’ID 5. Attributs texte existants : NOM, PRENOM, VEHICULE, VILLE, TELEPHONE. Ville et téléphone proviennent de chaque demande ; TELEPHONE conserve le numéro tel que saisi sans inscription SMS. Le formulaire collecte nom et prénom séparément. Les anciens formulaires conservent le nom complet dans NOM, sans deviner son découpage.
-L’email normalisé identifie la fiche (`updateEnabled: true`) : les demandes suivantes actualisent le véhicule sans doublon. Aucun consentement marketing ni statut de blocage n’est modifié. Un échec d’enregistrement retourne une erreur au formulaire, sans annoncer une réception réussie. La liste est exportable depuis Brevo ; les téléchargements sont des copies à la date de l’export.
+## Registre clients
 
-## Migration progressive vers OVH (non activée par défaut)
+Le site envoie les confirmations via OVH uniquement. Le suivi programmé des demandes dans la messagerie professionnelle alimente le registre privé Clean’R Auto, en dédupliquant les références CRA et sans confirmer de rendez-vous ni de paiement automatiquement. Les tests de formulaire et les accusés automatiques ne sont pas des réponses client. Les anciennes fiches exportées et importées dans le registre restent conservées.
 
-- Production actuelle : `BOOKING_EMAIL_PROVIDER` absent ou `brevo` conserve intégralement le fonctionnement existant.
-- Aperçu isolé : `BOOKING_EMAIL_PROVIDER=ovh`, `OVH_SMTP_PASSWORD` secret Functions uniquement (jamais dans Git ni dans une variable publique). SMTP chiffré sur `ssl0.ovh.net:465`, identifiant `contact@cleanrauto.fr` ; à vérifier selon l'offre OVH réelle.
-- L'envoi OVH conserve les deux modèles exacts et leurs destinataires, sans créer de contact Brevo. La notification propriétaire reste le premier envoi. Pas de repli automatique en cas d'erreur SMTP, pour éviter les doublons.
-- Avant bascule, tester les deux types de demandes (dont deux véhicules) dans un aperçu avec des adresses de test du propriétaire uniquement après son accord, vérifier la réception OVH, le Reply-To, l'absence de dossier réel créé et le fonctionnement du suivi dans l'application privée. Aucun test client réel.
-- Sur production, activer OVH seulement après ces vérifications et accord explicite. Pour revenir en arrière, rétablir `BOOKING_EMAIL_PROVIDER=brevo` sans supprimer la clé Brevo ni ses contacts.
+Avant tout déploiement, exécuter les tests isolés et vérifier le fonctionnement réel des demandes individuelles et de flotte avec des destinataires de test explicitement approuvés. Une fois la version OVH seule validée, supprimer les anciennes clés du prestataire uniquement après accord ; ne jamais supprimer les paramètres OVH.

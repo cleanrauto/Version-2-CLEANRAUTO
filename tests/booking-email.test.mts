@@ -4,7 +4,7 @@ import { makeHandler, prepareBooking, renderEmails } from '../netlify/functions/
 import { BOOKING_TIME_SLOTS, todayInParis, isValidBookingDate, normalizeAddonIds, toggleAddonId } from '../src/utils/bookingRules.js';
 
 // Tests must not inherit deployment credentials or perform real network I/O.
-process.env.BOOKING_EMAIL_PROVIDER = 'brevo';
+process.env.BOOKING_EMAIL_PROVIDER = 'ovh';
 for (const key of ['BREVO_API_KEY', 'BOOKING_SENDER_EMAIL', 'BOOKING_OWNER_EMAIL', 'OVH_SMTP_PASSWORD', 'OVH_TEST_TOKEN']) delete process.env[key];
 globalThis.fetch = async () => { throw new Error('Unmocked network request forbidden in booking tests'); };
 const handler = makeHandler(() => { throw new Error('Unmocked SMTP transport forbidden in booking tests'); });
@@ -27,37 +27,36 @@ test('invalid booking and cross-origin requests send no emails', async () => {
   assert.equal((await handler(req({ ...sample, email: 'invalid' }))).status, 400);
   assert.equal((await handler(req({ ...sample, distanceKm: -1 }))).status, 400);
 });
-test('missing configuration fails closed', async () => {
-  delete process.env.BREVO_API_KEY;
-  assert.equal((await handler(req())).status, 503);
+test('missing configuration fails closed, even with obsolete credentials', async () => {
+  const old = {...process.env};
+  try {
+    delete process.env.OVH_SMTP_PASSWORD;
+    process.env.BREVO_API_KEY = 'obsolete-test-key';
+    assert.equal((await handler(req())).status, 503);
+    process.env.OVH_SMTP_PASSWORD = 'mock-password';
+    delete process.env.BOOKING_EMAIL_PROVIDER;
+    assert.equal((await handler(req())).status, 503);
+    process.env.BOOKING_EMAIL_PROVIDER = 'brevo';
+    assert.equal((await handler(req())).status, 503);
+  } finally { process.env = old; }
 });
 test('delivery success and partial failures report the true reception state', async () => {
-  process.env.BREVO_API_KEY = 'test-not-a-secret';
-  process.env.BOOKING_SENDER_EMAIL = 'sender@example.com';
-  process.env.BOOKING_OWNER_EMAIL = 'owner@example.com';
-  const original = globalThis.fetch;
+  const old = {...process.env};
   try {
+    process.env.OVH_SMTP_PASSWORD = 'mock-password';
     let sent: any[] = [];
-    globalThis.fetch = async (_url, options) => { sent.push(JSON.parse(String(options?.body))); return new Response('{}', { status: 201 }); };
-    const success = await handler(req());
+    const success = await makeHandler(() => async mail => {sent.push(mail)})(req());
     assert.deepEqual({ ...(await success.json()), reference: undefined }, { ok: true, confirmationSent: true, reference: undefined });
-    assert.equal(sent.length, 3);
-    assert.equal(sent[0].updateEnabled, true);
-    assert.deepEqual(sent[0].listIds, [5]);
-    assert.equal(sent[0].attributes.VEHICULE, sample.vehicleModelDetails);
-    assert.equal(sent[0].attributes.VILLE, sample.cityName);
-    assert.equal(sent[0].attributes.TELEPHONE, sample.phone);
-    assert.equal(sent[1].to[0].email, 'contact@cleanrauto.fr');
-    assert.equal(sent[1].replyTo.email, sample.email);
-    assert.equal(sent[2].to[0].email, sample.email);
-    globalThis.fetch = async () => new Response('{}', { status: 500 });
-    assert.equal((await handler(req())).status, 502);
+    assert.equal(sent.length, 2);
+    assert.equal(sent[0].to, 'contact@cleanrauto.fr');
+    assert.equal(sent[0].replyTo.address, sample.email);
+    assert.equal(sent[1].to, sample.email);
+    assert.equal((await makeHandler(() => async () => { throw new Error('owner failed'); })(req())).status, 502);
     let calls = 0;
-    globalThis.fetch = async () => new Response('{}', { status: ++calls <= 2 ? 201 : 500 });
-    const partial = await (await handler(req())).json();
+    const partial = await (await makeHandler(() => async () => { if (++calls===2) throw new Error('confirmation failed'); })(req())).json();
     assert.equal(partial.ok, true);
     assert.equal(partial.confirmationSent, false);
-  } finally { globalThis.fetch = original; }
+  } finally { process.env = old; }
 });
 
 test('compound first and last names are preserved; legacy names are not guessed', () => {
@@ -129,15 +128,15 @@ test('Devis professionnel avec deux groupes et une fréquence', async()=>{
  }
  assert.throws(()=>prepareBooking({...payload,rows:[]}))
  assert.throws(()=>prepareBooking({...payload,rows:[{...payload.rows[0],n:'-2'}]}))
- const orig=globalThis.fetch, saved={...process.env}
+ const saved={...process.env}
  const sends:any[]=[]
  try{
-  process.env.BREVO_API_KEY='test';process.env.BOOKING_SENDER_EMAIL='test@example.com'
-  globalThis.fetch=async (url,opt)=>{assert.match(String(url),/smtp\/email$/);sends.push(JSON.parse(String(opt?.body)));return new Response('{}',{status:201})}
-  const res=await handler(req(payload as any))
+  process.env.OVH_SMTP_PASSWORD='mock-password'
+  const ovh=makeHandler(() => async mail=>{sends.push(mail)})
+  const res=await ovh(req(payload as any))
   assert.equal(res.status,200);assert.equal(sends.length,2)
-  assert.equal(sends[0].replyTo.email,payload.email);assert.equal(sends[1].to[0].email,payload.email)
- }finally{globalThis.fetch=orig;process.env=saved}
+  assert.equal(sends[0].replyTo.address,payload.email);assert.equal(sends[1].to,payload.email)
+ }finally{process.env=saved}
 })
 
 test('OVH transport preserves both emails without sharing contacts with Brevo', async () => {

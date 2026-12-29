@@ -138,51 +138,26 @@ return async function handler(request: Request) {
     booking = prepareBooking(input);
   } catch { return json(400, { error: 'Vérifiez les informations renseignées.' }); }
   if (previewTestOnly && (booking.email.toLowerCase() !== business.email || !booking.name.toUpperCase().startsWith('TEST TECHNIQUE'))) return json(403, {error:'Seules les demandes fictives internes sont autorisées.'});
-  const provider = previewTestOnly ? 'ovh' : (process.env.BOOKING_EMAIL_PROVIDER || 'brevo');
-  const apiKey = process.env.BREVO_API_KEY;
-  const senderEmail = process.env.BOOKING_SENDER_EMAIL;
   const ownerEmail = business.email;
   const unavailable = () => json(503, { error: 'L’envoi en ligne est momentanément indisponible. Contactez-nous par WhatsApp ou téléphone.' });
-  if (!['brevo', 'ovh'].includes(provider)) return unavailable();
-  if (provider === 'brevo' && (!apiKey || !senderEmail || !emailPattern.test(senderEmail))) return unavailable();
-  if (provider === 'ovh' && !process.env.OVH_SMTP_PASSWORD) return unavailable();
+  // Only an explicitly configured OVH deployment can send live email.
+  // Non-production contexts and missing settings fail closed.
+  const password = process.env.OVH_SMTP_PASSWORD;
+  if ((!previewTestOnly && process.env.BOOKING_EMAIL_PROVIDER !== 'ovh') || !password) return unavailable();
   const reference = `CRA-${randomUUID().slice(0, 8).toUpperCase()}`;
   const templates = renderEmails(booking, reference);
   if (previewTestOnly) {
     templates.owner.subject = '[TEST - AUCUN RENDEZ-VOUS] ' + templates.owner.subject;
     templates.customer.subject = '[TEST - AUCUN RENDEZ-VOUS] ' + templates.customer.subject;
   }
-  const ovh = provider === 'ovh' ? sendOvh(process.env.OVH_SMTP_PASSWORD!) : null;
+  const ovh = sendOvh(password);
   const send = async (recipient: string, template: typeof templates.owner) => {
-    if (ovh) {
-      await ovh({ from: { name: business.name, address: business.email }, to: recipient,
-        subject: template.subject, html: template.htmlContent, text: template.textContent,
-        headers: { 'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All',
-          ...(recipient.toLowerCase() === business.email ? { Precedence: 'bulk' } : {}) },
-        replyTo: { name: template.replyTo.name, address: template.replyTo.email } });
-      return;
-    }
-    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST', headers: { 'api-key': apiKey!, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sender: { name: business.name, email: senderEmail }, to: [{ email: recipient }], ...template, tags: ['fleet' in booking ? 'cleanrauto-flotte' : 'cleanrauto-booking'] }),
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!response.ok) throw new Error('mail_failed');
+    await ovh({ from: { name: business.name, address: business.email }, to: recipient,
+      subject: template.subject, html: template.htmlContent, text: template.textContent,
+      headers: { 'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All',
+        ...(recipient.toLowerCase() === business.email ? { Precedence: 'bulk' } : {}) },
+      replyTo: { name: template.replyTo.name, address: template.replyTo.email } });
   };
-  // This dedicated list is the client directory, not a marketing subscription.
-  // updateEnabled upserts by email and preserves existing opt-outs.
-  try {
-    if (provider === 'brevo' && !('fleet' in booking)) {
-    const contact = await fetch('https://api.brevo.com/v3/contacts', {
-      method: 'POST', headers: { 'api-key': apiKey!, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: booking.email.toLowerCase(), updateEnabled: true, listIds: [5],
-        attributes: { NOM: booking.lastName || booking.name,
-          ...(booking.firstName ? { PRENOM: booking.firstName } : {}), VEHICULE: booking.vehicle, VILLE: booking.city, TELEPHONE: booking.phone } }),
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!contact.ok) throw new Error('contact_failed');
-    }
-  } catch { return json(502, { error: 'L’enregistrement de votre demande n’a pas pu être confirmé. Réessayez ou contactez-nous par WhatsApp ou téléphone.' }); }
   try { await send(ownerEmail, templates.owner); }
   catch { return json(502, { error: 'La réception de votre demande n’a pas pu être confirmée. Contactez-nous par WhatsApp ou téléphone.' }); }
   // The owner has received the request: a failed confirmation must not invite a duplicate submission.
