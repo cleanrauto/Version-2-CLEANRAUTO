@@ -66,7 +66,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking }) => {
             href="/professionnels/"
             className="w-full sm:w-auto text-xs sm:text-sm uppercase tracking-[0.18em] font-medium text-white px-8 py-4 rounded bg-white/5 hover:bg-white/10 border border-white/15 hover:border-[#25D366]/50 transition-all duration-300 text-center backdrop-blur-sm"
           >
-            Devis flotte pro
+            Professionnel
           </a>
         </div>
 
