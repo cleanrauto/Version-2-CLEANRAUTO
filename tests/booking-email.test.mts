@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { makeHandler, prepareBooking, renderEmails } from '../netlify/functions/booking-email.mts';
 import { BOOKING_TIME_SLOTS, todayInParis, isValidBookingDate, normalizeAddonIds, toggleAddonId } from '../src/utils/bookingRules.js';
 
-const handler = makeHandler();
+// Tests must not inherit deployment credentials or perform real network I/O.
+process.env.BOOKING_EMAIL_PROVIDER = 'brevo';
+for (const key of ['BREVO_API_KEY', 'BOOKING_SENDER_EMAIL', 'BOOKING_OWNER_EMAIL', 'OVH_SMTP_PASSWORD', 'OVH_TEST_TOKEN']) delete process.env[key];
+globalThis.fetch = async () => { throw new Error('Unmocked network request forbidden in booking tests'); };
+const handler = makeHandler(() => { throw new Error('Unmocked SMTP transport forbidden in booking tests'); });
 const sample = { fullName: 'Client test', phone: '0612345678', email: 'client@example.com', formulaId: 'int-prestige', vehicleType: 'citadine', selectedAddonIds: ['sand'], distanceKm: 20, isWorkplace: false, date: todayInParis(new Date(Date.now() + 86400000)), timeSlot: BOOKING_TIME_SLOTS[0].value, cityName: 'Camaret-sur-Aigues', customAddress: 'Adresse de démonstration', vehicleModelDetails: 'Hyundai i30', comments: '' };
 // Use a real existing option identifier, independent of its display name.
 const { ADDONS } = await import('../src/data/addons.ts');
