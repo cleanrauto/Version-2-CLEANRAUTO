@@ -57,10 +57,13 @@ export const ADDONS: AddonOption[] = [
 
 
 export const CARGO_ADDON_ID = 'zone-chargement-encrassee';
+export const SEAT_SHAMPOO_INCLUDED = 'Shampouinage des sièges avant et arrière inclus dans cette formule, sans supplément.';
+export const isSeatShampooAddon = (id: string) => id === 'seat-shampoo-front' || id === 'seat-shampoo-rear';
+export const includesSeatShampoo = (formula: Formula) => formula.id === 'int-prestige' || formula.id === 'pack-prestige';
 export const isExteriorAddon=(id:string)=>id==='ext-essentiel-option'||id==='ext-premium-option';
 export function getBookingAddons(vehicle: VehicleType, formula: Formula): AddonOption[] {
   const car = ['citadine','routiere','suv'].includes(vehicle);
-  const available = ADDONS.filter(a => !isExteriorAddon(a.id) || (car && formula.category==='interieur')).map(a => a.id==='ext-premium-option' && vehicle==='suv' ? {...a,price:50}:a);
+  const available = ADDONS.filter(a => (!isExteriorAddon(a.id) || (car && formula.category==='interieur')) && !(includesSeatShampoo(formula) && isSeatShampooAddon(a.id))).map(a => a.id==='ext-premium-option' && vehicle==='suv' ? {...a,price:50}:a);
   if (isPricedUtility(vehicle) && formula.category !== 'exterieur') available.push({
     id: CARGO_ADDON_ID,
     name: 'Zone de chargement très encrassée',

@@ -51,7 +51,7 @@ export const AddonsSection: React.FC<AddonsSectionProps> = ({
           </p>
         </div>
 
-        <p className="max-w-3xl mx-auto mb-8 text-center text-sm text-gray-300">{UTILITY_CARGO_INCLUDED} {UTILITY_CARGO_EXTRA} Les options extérieures ci-dessous sont réservées aux formules intérieures des voitures ; pour un utilitaire, choisissez un Pack Intégral. Option Premium : 50 € pour un SUV & break.</p>
+        <p className="max-w-3xl mx-auto mb-8 text-center text-sm text-gray-300">{UTILITY_CARGO_INCLUDED} {UTILITY_CARGO_EXTRA} Les options extérieures ci-dessous sont réservées aux formules intérieures des voitures ; pour un utilitaire, choisissez un Pack Intégral. Option Premium : 50 € pour un SUV & break. Le shampouinage des sièges avant et arrière est déjà inclus dans Prestige Intérieur et Pack Intégral Prestige, sans supplément.</p>
         {/* Addons Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
           {ADDONS.map((addon) => {

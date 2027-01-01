@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FORMULAS, VEHICLE_OPTIONS, isPricedUtility, UTILITY_CARGO_INCLUDED } from '../data/packages';
-import { getBookingAddons } from '../data/addons';
+import { getBookingAddons, includesSeatShampoo, SEAT_SHAMPOO_INCLUDED } from '../data/addons';
 import { BOOKING_TIME_SLOTS, todayInParis, isValidBookingDate, normalizeAddonIds, toggleAddonId } from '../utils/bookingRules';
 import { AddressPicker, AddressTravel } from './AddressPicker';
 import { audienceEvent } from '../utils/analytics';
@@ -482,6 +482,7 @@ ${secondSummary}📍 *LIEU ET CRÉNEAU D'INTERVENTION*
                   <label className="text-xs uppercase tracking-wider font-semibold text-[#25D366] block mb-2">
                     3. Options complémentaires souhaitées (Facultatif)
                   </label>
+                  {includesSeatShampoo(currentFormula)&&<p className="text-xs text-[#25D366] mb-2">{SEAT_SHAMPOO_INCLUDED}</p>}
                   {isPricedUtility(bookingState.vehicleType)&&currentFormula.category!=='exterieur'&&<p className="text-xs text-gray-300 mb-2">{UTILITY_CARGO_INCLUDED} Pour associer intérieur et extérieur, choisissez un Pack Intégral.</p>}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {availableAddons.map((addon) => {
@@ -590,6 +591,7 @@ ${secondSummary}📍 *LIEU ET CRÉNEAU D'INTERVENTION*
                   <label className="text-xs uppercase tracking-wider font-semibold text-[#25D366] block mb-2">
                     Options complémentaires souhaitées (Facultatif)
                   </label>
+                  {includesSeatShampoo(plan2)&&<p className="text-xs text-[#25D366] mb-2">{SEAT_SHAMPOO_INCLUDED}</p>}
                   {isPricedUtility(second.vehicleType)&&plan2.category!=='exterieur'&&<p className="text-xs text-gray-300 mb-2">{UTILITY_CARGO_INCLUDED} Pour associer intérieur et extérieur, choisissez un Pack Intégral.</p>}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {availableAddons2.map((addon) => {

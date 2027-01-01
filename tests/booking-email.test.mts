@@ -346,3 +346,37 @@ test('car packs show exact time and savings against like-for-like standalone pri
   assert.equal(getPackSavings(formula,'utilitaire_cat1'),null);
  }
 });
+
+test('Prestige includes both seat shampoo options across every vehicle category and rejects attempts to add them', async()=>{
+ const {FORMULAS,VEHICLE_OPTIONS}=await import('../src/data/packages.ts');
+ const {getBookingAddons,includesSeatShampoo}=await import('../src/data/addons.ts');
+ const seatIds=['seat-shampoo-front','seat-shampoo-rear'];
+ for(const vehicle of VEHICLE_OPTIONS) for(const formula of FORMULAS){
+  const included=['int-prestige','pack-prestige'].includes(formula.id);
+  assert.equal(includesSeatShampoo(formula),included);
+  const alternatives=getBookingAddons(vehicle.id,formula);
+  for(const seatId of seatIds){
+   assert.equal(alternatives.some(a=>a.id===seatId),!included);
+   if(!included)assert.equal(alternatives.find(a=>a.id===seatId)?.price,15);
+  }
+  if(!included)continue;
+  const expected=typeof formula.prices[vehicle.id]==='number'?formula.prices[vehicle.id]+',00 €':'Sur devis';
+  const input={...sample,formulaId:formula.id,vehicleType:vehicle.id,selectedAddonIds:[],distanceKm:5};
+  const b=prepareBooking(input);
+  assert.equal(b.total,expected);
+  for(const selectedAddonIds of [[seatIds[0]],[seatIds[1]],seatIds]){
+   assert.throws(()=>prepareBooking({...input,selectedAddonIds}));
+   assert.equal((await handler(req({...input,selectedAddonIds}))).status,400);
+   assert.throws(()=>prepareBooking({...sample,distanceKm:5,secondVehicle:{vehicleType:vehicle.id,formulaId:formula.id,selectedAddonIds,model:'Exemple'}}));
+   const invalidSecond={...sample,distanceKm:5,secondVehicle:{vehicleType:vehicle.id,formulaId:formula.id,selectedAddonIds,model:'Exemple'}};
+   assert.equal((await handler(req(invalidSecond))).status,400);
+  }
+  const rendered=renderEmails(b,'CRA-FICTIF');
+  assert.ok(!rendered.customer.textContent.includes('Shampouinage Sièges Avant'));
+  assert.ok(!rendered.owner.textContent.includes('Shampouinage Sièges Arrière'));
+ }
+ const duo=prepareBooking({...sample,formulaId:'int-prestige',vehicleType:'citadine',selectedAddonIds:[],distanceKm:5,secondVehicle:{vehicleType:'suv',formulaId:'pack-prestige',selectedAddonIds:[],model:'Fictif'}});
+ assert.equal(duo.total,'268,00 €');
+ const nonPrestige=prepareBooking({...sample,formulaId:'int-confort',vehicleType:'citadine',selectedAddonIds:seatIds,distanceKm:5});
+ assert.equal(nonPrestige.total,'109,00 €');
+});
